@@ -31,6 +31,7 @@ PRODUCT_COPY_FILES += \
 
 # Áudio (HAL primário é blob; a2dp, usb e r_submix do AOSP)
 PRODUCT_PACKAGES += \
+    libshim_audio \
     audio.a2dp.default \
     audio.r_submix.default \
     audio.usb.default \
@@ -67,6 +68,12 @@ PRODUCT_PACKAGES += \
 # USB: adb ligado no userdebug para o primeiro boot
 PRODUCT_DEFAULT_PROPERTY_OVERRIDES += \
     persist.sys.usb.config=mtp,adb
+
+# Bibliotecas do AOSP que os blobs importam e que nada mais instala:
+# libxml2 (libacoustic, libpowerhintservice) e libion (libmvmem, do gralloc)
+PRODUCT_PACKAGES += \
+    libion \
+    libxml2
 
 # Diversos
 PRODUCT_PACKAGES += \

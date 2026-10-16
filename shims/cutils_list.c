@@ -1,0 +1,29 @@
+/*
+ * Versões exportadas das funções de lista do libcutils do KitKat
+ * (system/core/libcutils/list.c), que o audio.primary.mrvl.so importa.
+ */
+
+struct listnode {
+    struct listnode *next;
+    struct listnode *prev;
+};
+
+void list_init(struct listnode *node)
+{
+    node->next = node;
+    node->prev = node;
+}
+
+void list_add_tail(struct listnode *head, struct listnode *item)
+{
+    item->next = head;
+    item->prev = head->prev;
+    head->prev->next = item;
+    head->prev = item;
+}
+
+void list_remove(struct listnode *item)
+{
+    item->next->prev = item->prev;
+    item->prev->next = item->next;
+}

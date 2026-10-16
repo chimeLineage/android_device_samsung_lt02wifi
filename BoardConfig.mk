@@ -42,6 +42,9 @@ TARGET_USERIMAGES_USE_EXT4 := true
 # Blobs KitKat com relocação de texto (libgpucsc, libippsp, liblvvefs)
 TARGET_NEEDS_PLATFORM_TEXT_RELOCATIONS := true
 
+# Shims para blobs KitKat (tools/check-blob-symbols.py lista o que falta)
+LINKER_FORCED_SHIM_LIBS := /system/lib/hw/audio.primary.mrvl.so|libshim_audio.so
+
 # Gráficos (Vivante GC1000, blobs libEGL/libGLES*_MRVL)
 USE_OPENGL_RENDERER := true
 NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
