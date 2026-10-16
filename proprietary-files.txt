@@ -1,0 +1,80 @@
+# GPU (Vivante GC1000, driver 4.6.9 build 8290)
+lib/egl/libEGL_MRVL.so
+lib/egl/libGLESv1_CM_MRVL.so
+lib/egl/libGLESv2_MRVL.so
+lib/libGAL.so
+lib/libGLESv2SC.so
+lib/libgcu.so
+lib/libgpucsc.so
+lib/libgputex.so
+
+# Gralloc e HWComposer
+lib/hw/gralloc.mrvl.so
+lib/hw/hwcomposer.mrvl.so
+lib/libHWComposerGC.so
+lib/libmvmem.so
+
+# Wi-Fi e Bluetooth (SD8787)
+bin/MarvellWirelessDaemon
+bin/macloader
+etc/firmware/mrvl/WlanCalData_ext.conf
+etc/firmware/mrvl/WlanCalData_ext.conf_0
+etc/firmware/mrvl/WlanCalData_ext.conf_ve
+etc/firmware/mrvl/bt_cal_data.conf
+etc/firmware/mrvl/bt_init_cfg.conf
+etc/firmware/mrvl/cal_data.conf
+etc/firmware/mrvl/reg_alpha2
+etc/firmware/mrvl/revision_ve
+etc/firmware/mrvl/sd8787_uapsta.bin
+etc/firmware/mrvl/txpwrlimit_cfg.conf
+etc/firmware/mrvl/txpwrlimit_cfg.conf_ve
+etc/firmware/mrvl/w8787_wlan_SDIO_bt_SDIO.bin
+
+# Audio
+lib/hw/audio.primary.mrvl.so
+lib/hw/audio_path.adda.mrvl.so
+lib/hw/audio_path.fm.mrvl.so
+lib/hw/audio_path.hifi.mrvl.so
+lib/hw/audio_path.vc.mrvl.so
+lib/hw/audio_path.voip.mrvl.so
+lib/hw/audio_path.vt.mrvl.so
+lib/lib_SamsungRec_V01006.so
+lib/lib_Samsung_Resampler.so
+lib/lib_Samsung_SB_AM_for_ICS_v04004.so
+lib/libacoustic.so
+lib/libasound.so
+lib/libaudiodebugtool.so
+lib/libippsp.so
+lib/libippvp.so
+lib/liblvvefs.so
+lib/liblvvewrapper.so
+lib/libmiscgen.so
+lib/libsamsungRecord.so
+lib/libsamsungSoundbooster.so
+
+# Sensores
+bin/sensord
+lib/hw/sensors.mrvl.so
+
+# Luzes e energia
+lib/hw/power.mrvl.so
+lib/libsecril-client.so
+vendor/lib/hw/lights.mrvl.so
+
+# Midia (OMX)
+lib/libMrvlOmx.so
+lib/libcoda7542.so
+lib/libcodecaacdec.so
+lib/libcodecaacenc.so
+lib/libcodecamrnbdec.so
+lib/libcodecamrnbenc.so
+lib/libcodecamrwbdec.so
+lib/libcodecamrwbenc.so
+lib/libcodech263dec.so
+lib/libcodech263enc.so
+lib/libcodecmp3dec.so
+lib/libcodecwmadec.so
+lib/libmsgqueue.so
+lib/libphs_log.so
+lib/libpowerhintservice.so
+lib/libstagefrighthw.so
