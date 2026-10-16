@@ -1,0 +1,51 @@
+#!/bin/bash
+# Testes da árvore lt02wifi. Roda no host, a partir de qualquer diretório.
+# uso: tools/test-tree.sh [dump do stock, com system/]
+DEV=$(cd "$(dirname "$0")/.." && pwd)
+ROOT=$(cd "$DEV/../../.." && pwd)
+DUMP=${1:-$HOME/Arquivo/Android/lt02wifi/stock/T210XXBNI1}
+VENDOR=$ROOT/vendor/samsung/lt02wifi
+OUT=$ROOT/out/target/product/lt02wifi
+falhas=0
+ok()    { echo "ok    $1"; }
+falha() { echo "FALHA $1"; falhas=$((falhas+1)); }
+
+# 1. O proprietary-files.txt é o que o gerador produz a partir do dump
+if [ -d "$DUMP/system" ]; then
+    if diff -q <(python3 -I "$DEV/tools/gen-proprietary-files.py" "$DUMP/system" "$ROOT" 2>/dev/null) \
+               "$DEV/proprietary-files.txt" >/dev/null; then
+        ok "proprietary-files.txt bate com o gerador"
+    else
+        falha "proprietary-files.txt difere do gerador (rode tools/gen-proprietary-files.py)"
+    fi
+else
+    echo "pula  gerador: dump não encontrado em $DUMP"
+fi
+
+# 2. Todo blob da lista está no vendor, com o mesmo conteúdo do dump
+faltam=0; difere=0
+while read -r f; do
+    [ -f "$VENDOR/proprietary/$f" ] || { faltam=$((faltam+1)); echo "      sem $f"; continue; }
+    [ -d "$DUMP/system" ] && ! cmp -s "$VENDOR/proprietary/$f" "$DUMP/system/$f" && difere=$((difere+1))
+done < <(grep -v '^\s*\(#\|$\)' "$DEV/proprietary-files.txt" | sed 's/^-//; s/|.*//; s/:.*//')
+[ $faltam -eq 0 ] && ok "todos os blobs estão no vendor" || falha "$faltam blobs faltando no vendor"
+[ $difere -eq 0 ] && ok "blobs do vendor iguais ao dump" || falha "$difere blobs diferentes do dump"
+
+# 3. Todo recurso do overlay existe no framework (o aapt recusa nome desconhecido)
+base=$ROOT/frameworks/base/core/res/res/values
+desconhecidos=$(grep -ho 'name="[^"]*"' "$DEV"/overlay/frameworks/base/core/res/res/values/*.xml | sort -u |
+    while read -r n; do grep -rqF "$n" "$base" || echo "$n"; done)
+[ -z "$desconhecidos" ] && ok "overlay só usa recursos existentes" || falha "overlay com recursos desconhecidos: $desconhecidos"
+
+# 4. Depois de um build: nenhum blob importa símbolo sem dono
+if [ -d "$OUT/system/lib" ]; then
+    rel=$(python3 -I "$DEV/tools/check-blob-symbols.py" "$OUT/system" 2>&1 >/dev/null)
+    case "$rel" in
+        "0 símbolos sem dono") ok "nenhum símbolo sem dono nos blobs" ;;
+        *) falha "$rel (rode tools/check-blob-symbols.py $OUT/system)" ;;
+    esac
+else
+    echo "pula  símbolos: sem build em $OUT"
+fi
+
+[ $falhas -eq 0 ] && echo PASSOU || { echo "$falhas falha(s)"; exit 1; }
