@@ -1,0 +1,128 @@
+# init do SM-T210 (lt02wifi) para o cm-14.1.
+# Feito a partir do init.pxa988.rc do gr8nole (CM11), só com o que serve a um
+# tablet Wi-Fi no Android 7: sem telefonia, sem os serviços fuse do KitKat e sem
+# os insmod (GPU e Wi-Fi estão embutidos no kernel lt02 cm-14.1).
+
+on early-init
+    mkdir /efs 0771 radio system
+
+on init
+    mkdir /preload 0771 system system
+    symlink /sdcard /storage/sdcard0
+
+    # Tela e backlight
+    chown system system /sys/class/backlight/panel/brightness
+    chmod 0660 /sys/class/backlight/panel/brightness
+    chown system system /sys/class/backlight/panel/max_brightness
+    chmod 0660 /sys/class/backlight/panel/max_brightness
+    chown system system /sys/class/graphics/fb0/device/vsync
+    chmod 0660 /sys/class/graphics/fb0/device/vsync
+    chown system system /sys/class/mdnie/mdnie/scenario
+    chmod 0664 /sys/class/mdnie/mdnie/scenario
+    chown system system /sys/class/mdnie/mdnie/cabc
+    chmod 0664 /sys/class/mdnie/mdnie/cabc
+
+    # Vibrador e touch
+    chown system system /sys/class/timed_output/vibrator/enable
+    chown system system /sys/class/sec/tsp/cmd
+    chmod 0664 /sys/class/sec/tsp/cmd
+
+    # rfkill do SD8787 (Wi-Fi e Bluetooth)
+    chown bluetooth net_bt_stack /sys/class/rfkill/rfkill0/state
+    chmod 0660 /sys/class/rfkill/rfkill0/state
+    chown bluetooth net_bt_stack /sys/class/rfkill/rfkill0/type
+    chown system system /sys/class/rfkill/rfkill1/state
+
+    # CPU, DDR e GPU
+    chown system system /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+    chmod 0664 /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
+    chown system system /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq
+    chmod 0664 /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq
+    chown system system /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq
+    chmod 0664 /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq
+    chown system system /sys/devices/system/cpu/cpu1/online
+    chmod 0664 /sys/devices/system/cpu/cpu1/online
+    chown system system /sys/class/devfreq/devfreq-ddr/min_freq
+    chown system system /sys/class/devfreq/devfreq-ddr/max_freq
+    chown system system /sys/devices/platform/galcore/power/control
+    chown system system /sys/devices/platform/galcore/gpu/gpu0/gpufreq/scaling_min_freq
+    chown system system /sys/devices/platform/galcore/gpu/gpu0/gpufreq/scaling_max_freq
+
+    # Bateria
+    chown system system /sys/class/power_supply/battery/batt_reset_soc
+    chown system system /sys/class/power_supply/battery/siop_activated
+    chown system system /sys/class/power_supply/battery/siop_level
+    chown system system /sys/power/autosleep
+
+    # Áudio (PXA986 + 88PM800)
+    chown system system /proc/driver/pcm_mfp
+    chmod 0660 /proc/driver/pcm_mfp
+    chown system system /proc/driver/ssp_master
+    chmod 0660 /proc/driver/ssp_master
+    chown system system /proc/driver/gssp_master
+    chmod 0660 /proc/driver/gssp_master
+    setprop persist.audio.apmaster 1
+    setprop persist.audio.gsspmaster 1
+    setprop persist.audio.codecmaster 0
+    setprop persist.bt.pcmmaster 0
+
+on fs
+    mount_all /fstab.pxa988
+    swapon_all /fstab.pxa988
+    setprop ro.crypto.fuse_sdcard true
+
+on post-fs
+    chown radio system /efs
+    chmod 0771 /efs
+
+on post-fs-data
+    mkdir /data/media 0770 media_rw media_rw
+    mkdir /data/misc/wifi 0770 wifi wifi
+    mkdir /data/misc/wifi/sockets 0770 wifi wifi
+    mkdir /data/misc/dhcp 0770 dhcp dhcp
+    mkdir /data/misc/wireless 0771 system system
+    mkdir /data/misc/sensor 0775 system system
+    mkdir /efs/wifi 0775 radio system
+    mkdir /efs/bluetooth 0775 radio system
+    chown system system /efs/wifi/.mac.info
+    chmod 0664 /efs/wifi/.mac.info
+    chmod 0664 /efs/bluetooth/bt_addr
+    setprop vold.post_fs_data_done 1
+
+on boot
+    setprop ro.bt.bdaddr_path "/efs/bluetooth/bt_addr"
+    setprop wifi.interface wlan0
+    setprop wifi.direct.interface p2p0
+
+# MAC do Wi-Fi a partir do /efs (blob do stock)
+service macloader /system/bin/macloader
+    class main
+    oneshot
+
+# Liga e desliga Wi-Fi/BT pelo rfkill do SD8787 (blob do stock)
+service mwirelessd /system/bin/MarvellWirelessDaemon
+    class main
+    user root
+    group system wifi bluetooth net_bt_stack
+
+service wpa_supplicant /system/bin/wpa_supplicant \
+    -iwlan0 -Dnl80211 -c/data/misc/wifi/wpa_supplicant.conf \
+    -I/system/etc/wifi/wpa_supplicant_overlay.conf \
+    -m/data/misc/wifi/p2p_supplicant.conf \
+    -puse_p2p_group_interface=1 \
+    -O/data/misc/wifi/sockets -e/data/misc/wifi/entropy.bin -g@android:wpa_wlan0
+    class main
+    socket wpa_wlan0 dgram 660 wifi wifi
+    disabled
+    oneshot
+
+# Sensores (blob do stock)
+service sensord /system/bin/sensord
+    class main
+    user system
+    group system input
+
+service charger /charger
+    class charger
+    critical
+    seclabel u:r:healthd:s0

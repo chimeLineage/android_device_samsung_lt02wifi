@@ -1,0 +1,14 @@
+# fstab do SM-T210 (lt02wifi). Partições pelo /dev/block/platform/sdhci-pxav3.2/by-name do stock.
+# <src>                                              <mnt_point>  <type>  <mnt_flags and options>                                          <fs_mgr_flags>
+/dev/block/platform/sdhci-pxav3.2/by-name/SYSTEM     /system      ext4    ro,noatime                                                       wait
+/dev/block/platform/sdhci-pxav3.2/by-name/CACHE      /cache       ext4    noatime,nosuid,nodev,journal_async_commit,errors=panic          wait,check
+/dev/block/platform/sdhci-pxav3.2/by-name/USER       /data        ext4    noatime,nosuid,nodev,discard,noauto_da_alloc,errors=panic       wait,check,encryptable=footer,length=-16384
+/dev/block/platform/sdhci-pxav3.2/by-name/EFS        /efs         ext4    noatime,nosuid,nodev,journal_async_commit,errors=panic          wait,check
+/dev/block/platform/sdhci-pxav3.2/by-name/KERNEL     /boot        emmc    defaults                                                         defaults
+/dev/block/platform/sdhci-pxav3.2/by-name/RECOVERY   /recovery    emmc    defaults                                                         defaults
+
+# microSD
+/devices/platform/sdhci-pxav3.0/mmc_host*            auto         auto    defaults                                                         voldmanaged=sdcard1:auto,encryptable=userdata
+
+# zram (o stock usa 350 MB)
+/dev/block/zram0                                     none         swap    defaults                                                         zramsize=367001600
