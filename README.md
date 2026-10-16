@@ -25,3 +25,12 @@ biblioteca quando nenhum Android.mk ou Android.bp do cm-14.1 declara um módulo 
 
 - SELinux permissivo (`androidboot.selinux=permissive` no cmdline).
 - Sem câmera, GPS e NFC nesta primeira versão.
+
+## Testes
+
+```
+tools/test-tree.sh [dump]            # gerador, vendor, overlay e, depois do build, símbolos dos blobs
+tools/check-blob-symbols.py out/target/product/lt02wifi/system
+```
+
+Shims ficam em `shims/` e entram pelo `LINKER_FORCED_SHIM_LIBS` do BoardConfig.
