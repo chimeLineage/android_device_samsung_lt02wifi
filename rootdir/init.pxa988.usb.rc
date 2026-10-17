@@ -1,6 +1,12 @@
-# USB do lt02wifi no N: o init.usb.rc do AOSP so cobre adb/accessory/audio_source;
+# USB do lt02wifi: o init.usb.rc do AOSP so cobre adb/accessory/audio_source;
 # mtp, ptp e rndis (com e sem adb) ficam aqui, no gadget android_usb do kernel 3.4.
-# O adb e o f_adb legado (/dev/android_adb); o kernel tambem tem ffs, que nao e usado.
+# O adbd do 8.1 so fala FunctionFS: o alias faz o "adb" das funcoes ser o ffs.
+
+on fs
+    mkdir /dev/usb-ffs 0770 shell shell
+    mkdir /dev/usb-ffs/adb 0770 shell shell
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
+    write /sys/class/android_usb/android0/f_ffs/aliases adb
 
 on early-boot
     write /sys/class/android_usb/android0/iManufacturer ${ro.product.manufacturer}
