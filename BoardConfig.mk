@@ -82,3 +82,6 @@ TARGET_SYSTEM_PROP := $(DEVICE_PATH)/system.prop
 
 # Recovery: ramdisk em lzma pra caber no limite do bootloader (o stock tinha 8,5 MB; o gzip deu 9,3)
 LZMA_RAMDISK_TARGETS := recovery
+
+# EGL do KitKat da Marvell: query 1000 no Surface (frameworks/native/libs/gui)
+TARGET_HAS_MRVL_LEGACY_EGL := true
