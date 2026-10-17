@@ -62,4 +62,12 @@ else
     falha "patches/aplicar.sh (rode tools/test-patches.sh)"
 fi
 
+# 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
+if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
+       "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
+    ok "media_codecs.xml valido pro N"
+else
+    falha "media_codecs.xml (rode tools/check-media-codecs.py)"
+fi
+
 [ $falhas -eq 0 ] && echo PASSOU || { echo "$falhas falha(s)"; exit 1; }
