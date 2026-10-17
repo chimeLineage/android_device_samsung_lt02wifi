@@ -1,0 +1,39 @@
+Query 1000 do libEGL_MRVL do KitKat (largura, altura e formato de uma vez).
+
+diff --git a/libs/gui/Android.mk b/libs/gui/Android.mk
+index 0889aaf..8ce12d0 100644
+--- a/libs/gui/Android.mk
++++ b/libs/gui/Android.mk
+@@ -89,6 +89,10 @@ LOCAL_SHARED_LIBRARIES := \
+ 
+ LOCAL_MODULE := libgui
+ 
++ifeq ($(TARGET_HAS_MRVL_LEGACY_EGL),true)
++	LOCAL_CFLAGS += -DMRVL_LEGACY_WINDOW_QUERY
++endif
++
+ ifeq ($(TARGET_BOARD_PLATFORM), tegra)
+ 	LOCAL_CFLAGS += -DDONT_USE_FENCE_SYNC
+ endif
+diff --git a/libs/gui/Surface.cpp b/libs/gui/Surface.cpp
+index d423d12..bdb69fb 100644
+--- a/libs/gui/Surface.cpp
++++ b/libs/gui/Surface.cpp
+@@ -542,6 +542,17 @@ int Surface::queueBuffer(android_native_buffer_t* buffer, int fenceFd) {
+ int Surface::query(int what, int* value) const {
+     ATRACE_CALL();
+     ALOGV("Surface::query");
++#ifdef MRVL_LEGACY_WINDOW_QUERY
++    // O libEGL_MRVL do KitKat (veglGetWindowInfo) pede largura, altura e formato
++    // de uma vez pela query 1000, uma extensao do libgui da Marvell. Sem ela o
++    // EGL da a janela por abandonada e o SurfaceFlinger aborta.
++    if (what == 1000) {
++        int r = query(NATIVE_WINDOW_WIDTH, &value[0]);
++        if (r == NO_ERROR) r = query(NATIVE_WINDOW_HEIGHT, &value[1]);
++        if (r == NO_ERROR) r = query(NATIVE_WINDOW_FORMAT, &value[2]);
++        return r;
++    }
++#endif
+     { // scope for the lock
+         Mutex::Autolock lock(mMutex);
+         switch (what) {

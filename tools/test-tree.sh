@@ -55,4 +55,11 @@ else
     falha "clear_recovery_mode (rode tools/test-clear-recovery-mode.sh)"
 fi
 
+# 6. patches/aplicar.sh aplica, e idempotente e para em patch que nao entra
+if "$DEV/tools/test-patches.sh" >/dev/null 2>&1; then
+    ok "patches/aplicar.sh"
+else
+    falha "patches/aplicar.sh (rode tools/test-patches.sh)"
+fi
+
 [ $falhas -eq 0 ] && echo PASSOU || { echo "$falhas falha(s)"; exit 1; }
