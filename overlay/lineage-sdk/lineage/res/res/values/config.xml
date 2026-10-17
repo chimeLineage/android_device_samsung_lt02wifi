@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Overlay do lineage-sdk para o SM-T210 (no 15.1 as teclas de hardware sairam do framework). -->
+<resources>
+    <!-- Home fisico, menu e voltar capacitivos: 1 + 2 + 4 -->
+    <integer name="config_deviceHardwareKeys">7</integer>
+    <integer name="config_deviceHardwareWakeKeys">1</integer>
+</resources>

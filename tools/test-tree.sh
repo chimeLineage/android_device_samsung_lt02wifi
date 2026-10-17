@@ -31,10 +31,15 @@ done < <(grep -v '^\s*\(#\|$\)' "$DEV/proprietary-files.txt" | sed 's/^-//; s/|.
 [ $faltam -eq 0 ] && ok "todos os blobs estão no vendor" || falha "$faltam blobs faltando no vendor"
 [ $difere -eq 0 ] && ok "blobs do vendor iguais ao dump" || falha "$difere blobs diferentes do dump"
 
-# 3. Todo recurso do overlay existe no framework (o aapt recusa nome desconhecido)
-base=$ROOT/frameworks/base/core/res/res/values
-desconhecidos=$(grep -ho 'name="[^"]*"' "$DEV"/overlay/frameworks/base/core/res/res/values/*.xml | sort -u |
-    while read -r n; do grep -rqF "$n" "$base" || echo "$n"; done)
+# 3. Todo recurso do overlay existe no framework ou no lineage-sdk (o aapt recusa nome desconhecido)
+desconhecidos=""
+for par in "frameworks/base/core/res/res/values:$ROOT/frameworks/base/core/res/res/values" \
+           "lineage-sdk/lineage/res/res/values:$ROOT/lineage-sdk/lineage/res/res/values"; do
+    ov=$DEV/overlay/${par%%:*}; base=${par#*:}
+    ls "$ov"/*.xml >/dev/null 2>&1 || continue
+    desconhecidos+=$(grep -ho 'name="[^"]*"' "$ov"/*.xml | sort -u |
+        while read -r n; do grep -rqF "$n" "$base" || echo "$n"; done)
+done
 [ -z "$desconhecidos" ] && ok "overlay só usa recursos existentes" || falha "overlay com recursos desconhecidos: $desconhecidos"
 
 # 4. Depois de um build: nenhum blob importa símbolo sem dono
