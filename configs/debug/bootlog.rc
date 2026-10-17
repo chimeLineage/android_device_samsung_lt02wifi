@@ -1,5 +1,7 @@
-# Bring-up do 15.1: logcat em /cache, que o TWRP le quando o adb do sistema nao sobe
-service bootlog /system/bin/logcat -b main -b system -b crash -v threadtime -f /cache/bootlog.txt -r 4096 -n 3
-    class main
+# Bring-up do 15.1: logcat em /cache, que o TWRP le quando o adb do sistema nao sobe.
+# late_start garante o logd no ar; sem seek-head o -f abre o arquivo e segue.
+service bootlog /system/bin/logcat -b all -v threadtime -f /cache/bootlog.txt -r 4096 -n 3
+    class late_start
     user root
-    group root log
+    group root log system readproc
+    seclabel u:r:shell:s0

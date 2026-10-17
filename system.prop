@@ -17,3 +17,8 @@ dalvik.vm.heapmaxfree=8m
 # O driver Vivante deixa o /dev/graphics/galcore aberto no zygote e o fork do
 # system_server recusa fd fora da whitelist
 ro.zygote.disable_gl_preload=1
+
+# Log persistente do proprio Android (servico logcatd, dominio SELinux valido): grava
+# em /data/misc/logd/logcat, que o TWRP le mesmo quando o adb do sistema nao sobe.
+persist.logd.logpersistd=logcatd
+persist.logd.logpersistd.size=256
