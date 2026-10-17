@@ -109,3 +109,4 @@ PRODUCT_PACKAGES += \
 
 # Bring-up: adbd root desde o boot (tirar antes de um build de uso)
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/debug/adb-root.rc:system/etc/init/adb-root.rc
+PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/debug/bootlog.rc:system/etc/init/bootlog.rc
