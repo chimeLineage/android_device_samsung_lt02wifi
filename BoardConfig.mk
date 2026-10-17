@@ -63,6 +63,12 @@ WIFI_DRIVER_FW_PATH_PARAM := "/sys/module/sd8xxx/parameters/firmware_path"
 WIFI_DRIVER_FW_PATH_STA := "/system/etc/firmware/mrvl/sd8787_uapsta.bin"
 WIFI_DRIVER_FW_PATH_AP := "/system/etc/firmware/mrvl/sd8787_uapsta.bin"
 WIFI_DRIVER_FW_PATH_P2P := "/system/etc/firmware/mrvl/sd8787_uapsta.bin"
+# O chip so aparece no SDIO depois do rfkill; a HAL espera o wlan0 subir com o
+# firmware. Nomes e modo cfg80211 vem do CONFIG_CMDLINE do kernel (sd8xxx.*).
+WIFI_DRIVER_STATE_CTRL_PARAM := "/sys/class/rfkill/rfkill0/state"
+WIFI_DRIVER_STATE_ON := "1"
+WIFI_DRIVER_STATE_OFF := "0"
+WIFI_DRIVER_OPERSTATE_PATH := "/sys/class/net/wlan0/operstate"
 
 # Bluetooth (SD8787, libbt-vendor do hardware/marvell/bt)
 BOARD_HAVE_BLUETOOTH := true
