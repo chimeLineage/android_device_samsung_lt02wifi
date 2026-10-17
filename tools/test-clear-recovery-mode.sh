@@ -3,7 +3,7 @@
 # uso: tools/test-clear-recovery-mode.sh
 DEV=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=$(cd "$DEV/../../.." && pwd)
-T=$(mktemp -d "$ROOT/out/lt02wifi-tests.XXXXXX") || exit 1
+mkdir -p "$ROOT/out" && T=$(mktemp -d "$ROOT/out/lt02wifi-tests.XXXXXX") || exit 1
 trap 'rm -rf "$T"' EXIT
 falhas=0
 ok()    { echo "ok    $1"; }

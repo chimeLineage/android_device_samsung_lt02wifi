@@ -1,25 +1,25 @@
 dpy/sur validos pro HWC Vivante do KitKat, que os passa ao eglGetRenderBufferANDROID.
 
 diff --git a/services/surfaceflinger/Android.mk b/services/surfaceflinger/Android.mk
-index 18cc946..91e7cea 100644
+index fab3795..ab0f293 100644
 --- a/services/surfaceflinger/Android.mk
 +++ b/services/surfaceflinger/Android.mk
-@@ -90,6 +90,10 @@ ifeq ($(TARGET_HAS_HH_VSYNC_ISSUE),true)
-     LOCAL_CFLAGS += -DHH_VSYNC_ISSUE
+@@ -60,6 +60,10 @@ else
+         DisplayHardware/HWComposer_hwc1.cpp
  endif
  
 +ifeq ($(TARGET_HAS_MRVL_LEGACY_EGL),true)
 +    LOCAL_CFLAGS += -DMRVL_LEGACY_HWC_EGL
 +endif
 +
- # The following two BoardConfig variables define (respectively):
- #
- #   - The phase offset between hardware vsync and when apps are woken up by the
+ LOCAL_CFLAGS += -fvisibility=hidden -Werror=format
+ 
+ LOCAL_STATIC_LIBRARIES := \
 diff --git a/services/surfaceflinger/DisplayHardware/HWComposer_hwc1.cpp b/services/surfaceflinger/DisplayHardware/HWComposer_hwc1.cpp
-index 317f948..341e323 100644
+index dcb2913..ad33fd2 100644
 --- a/services/surfaceflinger/DisplayHardware/HWComposer_hwc1.cpp
 +++ b/services/surfaceflinger/DisplayHardware/HWComposer_hwc1.cpp
-@@ -708,9 +708,17 @@ status_t HWComposer::prepare() {
+@@ -682,9 +682,17 @@ status_t HWComposer::prepare() {
                  mLists[i]->outbuf = disp.outbufHandle;
                  mLists[i]->outbufAcquireFenceFd = -1;
              } else if (hwcHasApiVersion(mHwc, HWC_DEVICE_API_VERSION_1_1)) {
@@ -37,7 +37,7 @@ index 317f948..341e323 100644
              } else {
                  mLists[i]->dpy = EGL_NO_DISPLAY;
                  mLists[i]->sur = EGL_NO_SURFACE;
-@@ -805,6 +813,14 @@ status_t HWComposer::commit() {
+@@ -776,6 +784,14 @@ status_t HWComposer::commit() {
              mLists[0]->dpy = eglGetCurrentDisplay();
              mLists[0]->sur = eglGetCurrentSurface(EGL_DRAW);
          }
