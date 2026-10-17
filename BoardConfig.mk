@@ -51,7 +51,8 @@ TARGET_NEEDS_PLATFORM_TEXT_RELOCATIONS := true
 # Shims para blobs KitKat (tools/check-blob-symbols.py lista o que falta)
 # libacm.so (ctl_codec do alsa-lib) usa o MD5 que no KitKat vinha do processo; o
 # libcrypto do N exporta MD5_Init/Update/Final
-TARGET_LD_SHIM_LIBS := /system/lib/hw/audio.primary.mrvl.so|libshim_audio.so:/system/lib/libacm.so|libcrypto.so
+# hwcomposer.mrvl.so: android_atomic_acquire_load saiu do libcutils no 8
+TARGET_LD_SHIM_LIBS := /system/lib/hw/audio.primary.mrvl.so|libshim_audio.so:/system/lib/libacm.so|libcrypto.so:/system/lib/hw/hwcomposer.mrvl.so|libshim_atomic.so
 
 # Gráficos (Vivante GC1000, blobs libEGL/libGLES*_MRVL)
 USE_OPENGL_RENDERER := true

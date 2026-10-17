@@ -53,15 +53,22 @@ for d, _, fs in sorted(os.walk(vendor)):
             continue
         und = {l.split()[-1].split('@')[0] for l in run('nm', '-D', '--undefined-only', blob).splitlines()
                if l.strip() and l.split()[0] == 'U'}
+        # Como o linker: a arvore inteira de DT_NEEDED (em largura), mais os shims
         have, missing_libs = set(), []
-        for lib in needed(blob):
-            p = find(lib)
-            if p: have |= exports(p)
-            else: missing_libs.append(lib)
-        for shim in shim_map.get('/system/' + os.path.relpath(blob, vendor), []):
-            p = find(shim)
-            if p: have |= exports(p)
-            else: missing_libs.append(shim + ' (shim)')
+        fila = list(needed(blob)) + [s + ' (shim)' for s in shim_map.get('/system/' + os.path.relpath(blob, vendor), [])]
+        vistos = set()
+        while fila:
+            lib = fila.pop(0)
+            nome = lib.replace(' (shim)', '')
+            if nome in vistos:
+                continue
+            vistos.add(nome)
+            p = find(nome)
+            if not p:
+                missing_libs.append(lib)
+                continue
+            have |= exports(p)
+            fila += needed(p)
         falta = sorted(s for s in und - have if s)
         if falta or missing_libs:
             total += len(falta)

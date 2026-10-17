@@ -52,6 +52,7 @@ PRODUCT_PACKAGES += \
 # Áudio (HAL primário é blob; a2dp, usb e r_submix do AOSP)
 PRODUCT_PACKAGES += \
     libshim_audio \
+    libshim_atomic \
     audio.a2dp.default \
     audio.r_submix.default \
     audio.usb.default \

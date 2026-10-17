@@ -9,3 +9,9 @@ LOCAL_SRC_FILES := cutils_list.c
 LOCAL_MODULE := libshim_audio
 LOCAL_MODULE_TAGS := optional
 include $(BUILD_SHARED_LIBRARY)
+
+include $(CLEAR_VARS)
+LOCAL_SRC_FILES := atomic.c
+LOCAL_MODULE := libshim_atomic
+LOCAL_MODULE_TAGS := optional
+include $(BUILD_SHARED_LIBRARY)
