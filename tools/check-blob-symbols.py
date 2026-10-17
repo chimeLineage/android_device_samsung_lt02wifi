@@ -31,9 +31,9 @@ def exports(path):
     return exports_cache[path]
 
 def shims():
-    """blob -> [shim] a partir do LINKER_FORCED_SHIM_LIBS do BoardConfig.mk."""
+    """blob -> [shim] a partir do TARGET_LD_SHIM_LIBS (ou LINKER_FORCED_SHIM_LIBS, no 14.1) do BoardConfig.mk."""
     board = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'BoardConfig.mk')
-    m = re.search(r'^LINKER_FORCED_SHIM_LIBS\s*:?=\s*((?:.*\\\n)*.*)$', open(board).read(), re.M)
+    m = re.search(r'^(?:TARGET_LD_SHIM_LIBS|LINKER_FORCED_SHIM_LIBS)\s*:?=\s*((?:.*\\\n)*.*)$', open(board).read(), re.M)
     out = {}
     for pair in (m.group(1).replace('\\\n', ' ').split() if m else []):
         for item in pair.split(':'):

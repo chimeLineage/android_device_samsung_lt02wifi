@@ -9,9 +9,9 @@ VENDOR=samsung
 
 MY_DIR="${BASH_SOURCE%/*}"
 [[ -d "$MY_DIR" ]] || MY_DIR="$PWD"
-CM_ROOT="$MY_DIR"/../../..
+LINEAGE_ROOT="$MY_DIR"/../../..
 
-HELPER="$CM_ROOT"/vendor/cm/build/tools/extract_utils.sh
+HELPER="$LINEAGE_ROOT"/vendor/lineage/build/tools/extract_utils.sh
 [ -f "$HELPER" ] || { echo "extract_utils.sh não encontrado em $HELPER"; exit 1; }
 . "$HELPER"
 
@@ -24,7 +24,7 @@ else
     exit 1
 fi
 
-setup_vendor "$DEVICE" "$VENDOR" "$CM_ROOT"
+setup_vendor "$DEVICE" "$VENDOR" "$LINEAGE_ROOT"
 extract "$MY_DIR"/proprietary-files.txt "$SRC"
 
 "$MY_DIR"/setup-makefiles.sh

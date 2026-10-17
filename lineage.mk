@@ -1,8 +1,8 @@
-# Produto LineageOS 14.1 do Galaxy Tab 3 7.0 Wi-Fi (SM-T210, lt02wifi)
+# Produto LineageOS 15.1 do Galaxy Tab 3 7.0 Wi-Fi (SM-T210, lt02wifi)
 
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base.mk)
 $(call inherit-product, device/samsung/lt02wifi/device.mk)
-$(call inherit-product, vendor/cm/config/common_full_tablet_wifionly.mk)
+$(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
 
 # Tela 600x1024 (ro.sf.hwrotation=270 deixa em paisagem)
 TARGET_SCREEN_HEIGHT := 1024

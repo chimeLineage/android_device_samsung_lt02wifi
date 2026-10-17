@@ -24,6 +24,7 @@ TARGET_OTA_ASSERT_DEVICE := lt02wifi,SM-T210,lt02
 # bootloader acrescenta o resto (CMDLINE_FROM_BOOTLOADER + CMDLINE_EXTEND).
 TARGET_KERNEL_SOURCE := kernel/samsung/lt02
 TARGET_KERNEL_CONFIG := pxa986_lt02_defconfig
+BOARD_KERNEL_IMAGE_NAME := zImage
 BOARD_KERNEL_BASE := 0x10000000
 BOARD_KERNEL_PAGESIZE := 2048
 BOARD_MKBOOTIMG_ARGS := --ramdisk_offset 0x01000000
@@ -45,7 +46,7 @@ TARGET_NEEDS_PLATFORM_TEXT_RELOCATIONS := true
 # Shims para blobs KitKat (tools/check-blob-symbols.py lista o que falta)
 # libacm.so (ctl_codec do alsa-lib) usa o MD5 que no KitKat vinha do processo; o
 # libcrypto do N exporta MD5_Init/Update/Final
-LINKER_FORCED_SHIM_LIBS := /system/lib/hw/audio.primary.mrvl.so|libshim_audio.so:/system/lib/libacm.so|libcrypto.so
+TARGET_LD_SHIM_LIBS := /system/lib/hw/audio.primary.mrvl.so|libshim_audio.so:/system/lib/libacm.so|libcrypto.so
 
 # Gráficos (Vivante GC1000, blobs libEGL/libGLES*_MRVL)
 USE_OPENGL_RENDERER := true
