@@ -1,3 +1,5 @@
+import /init.pxa988.usb.rc
+
 # init do SM-T210 (lt02wifi) para o cm-14.1.
 # Feito a partir do init.pxa988.rc do gr8nole (CM11), só com o que serve a um
 # tablet Wi-Fi no Android 7: sem telefonia, sem os serviços fuse do KitKat e sem

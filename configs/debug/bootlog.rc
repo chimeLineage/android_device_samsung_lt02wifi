@@ -1,0 +1,5 @@
+# Diagnostico do primeiro boot (AO55, 17/10): logcat em /cache, que o TWRP le
+service bootlog /system/bin/logcat -b main -b system -b crash -v threadtime -f /cache/bootlog.txt -r 4096 -n 3
+    class main
+    user root
+    group root log

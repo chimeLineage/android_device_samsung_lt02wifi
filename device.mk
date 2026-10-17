@@ -16,6 +16,7 @@ PRODUCT_AAPT_PREF_CONFIG := mdpi
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/fstab.pxa988:root/fstab.pxa988 \
     $(LOCAL_PATH)/rootdir/init.pxa988.rc:root/init.pxa988.rc \
+    $(LOCAL_PATH)/rootdir/init.pxa988.usb.rc:root/init.pxa988.usb.rc \
     $(LOCAL_PATH)/rootdir/ueventd.pxa988.rc:root/ueventd.pxa988.rc
 
 # Recursos de hardware (só o que tem HAL nesta árvore)
@@ -78,3 +79,6 @@ PRODUCT_PACKAGES += \
 # Diversos
 PRODUCT_PACKAGES += \
     com.android.future.usb.accessory
+
+# Diagnostico do bring-up: logcat do boot em /cache/bootlog.txt (tirar quando o boot fechar)
+PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/debug/bootlog.rc:system/etc/init/bootlog.rc

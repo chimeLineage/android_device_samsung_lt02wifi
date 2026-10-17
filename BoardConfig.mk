@@ -16,7 +16,7 @@ TARGET_BOARD_PLATFORM := mrvl
 TARGET_BOOTLOADER_BOARD_NAME := PXA988
 TARGET_NO_BOOTLOADER := true
 TARGET_NO_RADIOIMAGE := true
-TARGET_OTA_ASSERT_DEVICE := lt02wifi,SM-T210
+TARGET_OTA_ASSERT_DEVICE := lt02wifi,SM-T210,lt02
 
 # Kernel (misanthropy81/android_kernel_samsung_lt02, cm-14.1), build inline.
 # Cabeçalho do boot.img: o mesmo do gr8nole e do goyawifi (PXA986). O CONFIG_CMDLINE
@@ -79,3 +79,6 @@ BOARD_HAS_LARGE_FILESYSTEM := true
 
 # Propriedades
 TARGET_SYSTEM_PROP := $(DEVICE_PATH)/system.prop
+
+# Recovery: ramdisk em lzma pra caber no limite do bootloader (o stock tinha 8,5 MB; o gzip deu 9,3)
+LZMA_RAMDISK_TARGETS := recovery
