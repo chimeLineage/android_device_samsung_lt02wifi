@@ -17,6 +17,9 @@ ROOTS = [  # (seção, padrões relativos ao /system)
     ('Wi-Fi e Bluetooth (SD8787)', ['etc/firmware/mrvl/*', 'bin/MarvellWirelessDaemon', 'bin/macloader']),
     ('Audio', ['lib/hw/audio.primary.mrvl.so', 'lib/hw/audio_path.*.mrvl.so',
                'etc/audio_*.xml', 'etc/audio/*', 'etc/audio_VR/*']),
+    # O HAL abre o PCM "default" pelo alsa-lib da Marvell, que le esta config e
+    # carrega os plugins por dlopen (fora do DT_NEEDED)
+    ('Audio: alsa-lib', ['etc/asound.conf', 'usr/share/alsa/*', 'usr/lib/alsa-lib/*']),
     ('Sensores', ['lib/hw/sensors.mrvl.so', 'bin/sensord']),
     ('Luzes e energia', ['vendor/lib/hw/lights.mrvl.so', 'lib/hw/power.mrvl.so']),
     ('Midia (OMX)', ['lib/libstagefrighthw.so', 'lib/libMrvlOmx.so']),

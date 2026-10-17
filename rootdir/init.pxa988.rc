@@ -57,11 +57,12 @@ on init
     chown system system /sys/power/autosleep
 
     # Áudio (PXA986 + 88PM800)
-    chown system system /proc/driver/pcm_mfp
+    # O HAL roda no audioserver (grupo audio) e sem o ssp_master o DMA do I2S nao anda
+    chown system audio /proc/driver/pcm_mfp
     chmod 0660 /proc/driver/pcm_mfp
-    chown system system /proc/driver/ssp_master
+    chown system audio /proc/driver/ssp_master
     chmod 0660 /proc/driver/ssp_master
-    chown system system /proc/driver/gssp_master
+    chown system audio /proc/driver/gssp_master
     chmod 0660 /proc/driver/gssp_master
     setprop persist.audio.apmaster 1
     setprop persist.audio.gsspmaster 1

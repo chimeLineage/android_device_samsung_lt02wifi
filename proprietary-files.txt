@@ -95,6 +95,30 @@ lib/libmiscgen.so
 lib/libsamsungRecord.so
 lib/libsamsungSoundbooster.so
 
+# Audio: alsa-lib
+etc/asound.conf
+lib/libacm.so
+usr/lib/alsa-lib/libasound_module_ctl_codec.so
+usr/lib/alsa-lib/libasound_module_ctl_phone.so
+usr/lib/alsa-lib/libasound_module_pcm_phone.so
+usr/share/alsa/alsa.conf
+usr/share/alsa/cards/aliases.conf
+usr/share/alsa/pcm/centor_lfe.conf
+usr/share/alsa/pcm/default.conf
+usr/share/alsa/pcm/dmix.conf
+usr/share/alsa/pcm/dpl.conf
+usr/share/alsa/pcm/dsnoop.conf
+usr/share/alsa/pcm/front.conf
+usr/share/alsa/pcm/iec958.conf
+usr/share/alsa/pcm/modem.conf
+usr/share/alsa/pcm/rear.conf
+usr/share/alsa/pcm/side.conf
+usr/share/alsa/pcm/surround40.conf
+usr/share/alsa/pcm/surround41.conf
+usr/share/alsa/pcm/surround50.conf
+usr/share/alsa/pcm/surround51.conf
+usr/share/alsa/pcm/surround71.conf
+
 # Sensores
 bin/sensord
 lib/hw/sensors.mrvl.so
