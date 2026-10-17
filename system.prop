@@ -13,3 +13,7 @@ dalvik.vm.heapsize=512m
 dalvik.vm.heaptargetutilization=0.75
 dalvik.vm.heapminfree=2m
 dalvik.vm.heapmaxfree=8m
+
+# O driver Vivante deixa o /dev/graphics/galcore aberto no zygote e o fork do
+# system_server recusa fd fora da whitelist
+ro.zygote.disable_gl_preload=1
