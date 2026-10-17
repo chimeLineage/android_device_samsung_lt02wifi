@@ -1,0 +1,243 @@
+/*
+ * clear_recovery_mode: faz o que o "exec clear_recovery_mode" do init stock faz.
+ *
+ * O bootloader do SM-T210 zera o valid_boot (PARAM+0x7f0010) quando atende um
+ * pedido de recovery por software, e dai em diante so boota o recovery ate
+ * alguem gravar 1 de novo. O recovery stock gravava; o TWRP nao grava. Este
+ * programa grava o 1 e limpa o "reco" que o kernel deixa no RTC_BR0.
+ *
+ * Com --arm-twrp DIR ele tambem deixa DIR/recovery/openrecoveryscript, que o
+ * TWRP roda ao subir: o script chama este programa e termina num comando
+ * desconhecido, porque um script sem erro faz o TWRP reiniciar pro sistema.
+ * Com --watch ele fica rearmando, porque o RecoverySystem.handleAftermath()
+ * apaga o /cache/recovery a cada BOOT_COMPLETED.
+ *
+ * uso: clear_recovery_mode [-n] [--param ARQ] [--mem ARQ|none] [--arm-twrp DIR [--watch]]
+ * saida: 0 ok, 1 erro de E/S, 2 uso, 4 valid_boot com valor inesperado
+ */
+#define _FILE_OFFSET_BITS 64
+#include <errno.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/inotify.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define PARAM_DEFAULT "/dev/block/platform/sdhci-pxav3.2/by-name/PARAM"
+#define PARAM_STRUCT_OFF 0x7f0000
+#define PARAM_STRUCT_LEN 124
+#define VALID_BOOT 0x10
+
+#define RTC_BASE 0xd4010000ULL
+#define RTC_BR0 0x14
+#define RECO 0x7265636fu /* "reco" */
+
+static const char ors_script[] =
+    "print lt02wifi: devolvendo o valid_boot\n"
+    "mount system\n"
+    "cmd /system/bin/clear_recovery_mode\n"
+    "unmount system\n"
+    "print lt02wifi: o erro a seguir e de proposito, deixa o TWRP aberto\n"
+    "fica_no_twrp\n";
+
+static int dry_run;
+
+/* Vai pro stdout e pro kmsg, que sobrevive no last_kmsg do proximo boot. */
+static void say(const char *fmt, ...) {
+    char line[256];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof line, fmt, ap);
+    va_end(ap);
+    printf("clear_recovery_mode: %s\n", line);
+    int k = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+    if (k >= 0) {
+        dprintf(k, "<6>clear_recovery_mode: %s\n", line);
+        close(k);
+    }
+}
+
+static int fix_param(const char *path) {
+    unsigned char buf[PARAM_STRUCT_LEN];
+    int fd = open(path, (dry_run ? O_RDONLY : O_RDWR) | O_CLOEXEC);
+    if (fd < 0) {
+        say("abrir %s: %s", path, strerror(errno));
+        return 1;
+    }
+    int rc = 1;
+    if (pread(fd, buf, sizeof buf, PARAM_STRUCT_OFF) != (ssize_t)sizeof buf) {
+        say("ler PARAM: %s", strerror(errno));
+        goto out;
+    }
+    if (buf[VALID_BOOT] == 1) {
+        say("valid_boot ja e 1");
+        rc = 0;
+        goto out;
+    }
+    if (buf[VALID_BOOT] != 0) {
+        say("valid_boot=%u inesperado, nao mexo", buf[VALID_BOOT]);
+        rc = 4;
+        goto out;
+    }
+    if (dry_run) {
+        say("valid_boot=0 (-n: nao gravei)");
+        rc = 0;
+        goto out;
+    }
+    buf[VALID_BOOT] = 1;
+    if (pwrite(fd, buf, sizeof buf, PARAM_STRUCT_OFF) != (ssize_t)sizeof buf || fsync(fd) < 0) {
+        say("gravar PARAM: %s", strerror(errno));
+        goto out;
+    }
+    if (pread(fd, buf, sizeof buf, PARAM_STRUCT_OFF) != (ssize_t)sizeof buf || buf[VALID_BOOT] != 1) {
+        say("valid_boot nao ficou em 1");
+        goto out;
+    }
+    say("valid_boot 0 -> 1");
+    rc = 0;
+out:
+    close(fd);
+    return rc;
+}
+
+static int fix_rtc(const char *path) {
+    int fd = open(path, (dry_run ? O_RDONLY : O_RDWR) | O_SYNC | O_CLOEXEC);
+    if (fd < 0) {
+        say("abrir %s: %s", path, strerror(errno));
+        return 1;
+    }
+    int prot = dry_run ? PROT_READ : PROT_READ | PROT_WRITE;
+    volatile uint32_t *rtc = mmap(NULL, 0x1000, prot, MAP_SHARED, fd, (off_t)RTC_BASE);
+    close(fd);
+    if (rtc == MAP_FAILED) {
+        say("mmap do RTC: %s", strerror(errno));
+        return 1;
+    }
+    volatile uint32_t *br0 = rtc + RTC_BR0 / 4;
+    int rc = 0;
+    if (*br0 != RECO) {
+        say("RTC_BR0=0x%08x, nada a fazer", *br0);
+    } else if (dry_run) {
+        say("RTC_BR0=reco (-n: nao gravei)");
+    } else {
+        *br0 = 0;
+        rc = *br0 == 0 ? 0 : 1;
+        say("RTC_BR0 reco -> 0x%08x", *br0);
+    }
+    munmap((void *)rtc, 0x1000);
+    return rc;
+}
+
+static int arm_twrp(const char *dir) {
+    char rdir[256], tmp[300], dst[300];
+    snprintf(rdir, sizeof rdir, "%s/recovery", dir);
+    snprintf(tmp, sizeof tmp, "%s/openrecoveryscript.tmp", rdir);
+    snprintf(dst, sizeof dst, "%s/openrecoveryscript", rdir);
+    if (dry_run) {
+        say("-n: nao armei %s", dst);
+        return 0;
+    }
+    if (mkdir(rdir, 0770) < 0 && errno != EEXIST) {
+        say("criar %s: %s", rdir, strerror(errno));
+        return 1;
+    }
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0640);
+    if (fd < 0) {
+        say("criar %s: %s", tmp, strerror(errno));
+        return 1;
+    }
+    ssize_t n = write(fd, ors_script, sizeof ors_script - 1);
+    int ok = n == (ssize_t)(sizeof ors_script - 1) && fsync(fd) == 0;
+    close(fd);
+    if (!ok || rename(tmp, dst) < 0) {
+        say("gravar %s: %s", dst, strerror(errno));
+        unlink(tmp);
+        return 1;
+    }
+    say("TWRP armado em %s", dst);
+    return 0;
+}
+
+/* Rearma sempre que o script some; o watch entra antes de conferir, pra nao
+ * perder um unlink entre a conferencia e o read. */
+static int watch_twrp(const char *dir) {
+    char rdir[256], dst[300];
+    snprintf(rdir, sizeof rdir, "%s/recovery", dir);
+    snprintf(dst, sizeof dst, "%s/openrecoveryscript", rdir);
+    for (;;) {
+        int fd = inotify_init1(IN_CLOEXEC);
+        if (fd < 0) {
+            say("inotify: %s", strerror(errno));
+            return 1;
+        }
+        if (inotify_add_watch(fd, rdir, IN_DELETE | IN_MOVED_FROM | IN_DELETE_SELF | IN_MOVE_SELF) < 0) {
+            close(fd);
+            arm_twrp(dir); /* recria o diretorio */
+            sleep(5);
+            continue;
+        }
+        if (access(dst, F_OK) != 0) arm_twrp(dir);
+        char ev[sizeof(struct inotify_event) + 256] __attribute__((aligned(8)));
+        int sumiu = 0;
+        while (!sumiu) {
+            ssize_t n = read(fd, ev, sizeof ev);
+            if (n <= 0) {
+                if (n < 0 && errno == EINTR) continue;
+                break;
+            }
+            for (char *p = ev; p < ev + n;) {
+                struct inotify_event *e = (struct inotify_event *)p;
+                if (e->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_IGNORED)) sumiu = 1;
+                if (e->len && !strcmp(e->name, "openrecoveryscript")) sumiu = 1;
+                p += sizeof *e + e->len;
+            }
+        }
+        close(fd);
+        if (sumiu) {
+            say("openrecoveryscript apagado, rearmando");
+        } else {
+            say("read do inotify: %s", strerror(errno));
+            sleep(1);
+        }
+    }
+}
+
+int main(int argc, char **argv) {
+    const char *param = PARAM_DEFAULT, *mem = "/dev/mem", *twrp_dir = NULL;
+    int watch = 0;
+    for (int i = 1; i < argc; i++) {
+        if (!strcmp(argv[i], "-n")) {
+            dry_run = 1;
+        } else if (!strcmp(argv[i], "--watch")) {
+            watch = 1;
+        } else if (!strcmp(argv[i], "--param") && i + 1 < argc) {
+            param = argv[++i];
+        } else if (!strcmp(argv[i], "--mem") && i + 1 < argc) {
+            mem = argv[++i];
+        } else if (!strcmp(argv[i], "--arm-twrp") && i + 1 < argc) {
+            twrp_dir = argv[++i];
+        } else {
+            fprintf(stderr, "uso: %s [-n] [--param ARQ] [--mem ARQ|none] [--arm-twrp DIR [--watch]]\n", argv[0]);
+            return 2;
+        }
+    }
+    if (watch && (!twrp_dir || dry_run)) {
+        fprintf(stderr, "--watch precisa de --arm-twrp e nao combina com -n\n");
+        return 2;
+    }
+    int rc = fix_param(param);
+    if (strcmp(mem, "none") != 0) {
+        int r = fix_rtc(mem);
+        if (!rc) rc = r;
+    }
+    if (twrp_dir) {
+        int r = arm_twrp(twrp_dir);
+        if (!rc) rc = r;
+    }
+    if (watch) return watch_twrp(twrp_dir);
+    return rc;
+}

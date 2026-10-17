@@ -82,3 +82,7 @@ PRODUCT_PACKAGES += \
 
 # Diagnostico do bring-up: logcat do boot em /cache/bootlog.txt (tirar quando o boot fechar)
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/debug/bootlog.rc:system/etc/init/bootlog.rc
+
+# Devolve o valid_boot que o bootloader zera no pedido de recovery (o TWRP nao devolve)
+PRODUCT_PACKAGES += \
+    clear_recovery_mode

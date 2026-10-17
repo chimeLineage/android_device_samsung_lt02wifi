@@ -48,4 +48,11 @@ else
     echo "pula  símbolos: sem build em $OUT"
 fi
 
+# 5. clear_recovery_mode com PARAM e RTC falsos
+if "$DEV/tools/test-clear-recovery-mode.sh" >/dev/null 2>&1; then
+    ok "clear_recovery_mode"
+else
+    falha "clear_recovery_mode (rode tools/test-clear-recovery-mode.sh)"
+fi
+
 [ $falhas -eq 0 ] && echo PASSOU || { echo "$falhas falha(s)"; exit 1; }

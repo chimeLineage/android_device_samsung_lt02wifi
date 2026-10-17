@@ -76,6 +76,8 @@ on fs
 on post-fs
     chown radio system /efs
     chmod 0771 /efs
+    # valid_boot de volta em 1 e TWRP armado (clear_recovery_mode/clear_recovery_mode.c)
+    exec -- /system/bin/clear_recovery_mode --arm-twrp /cache
 
 on post-fs-data
     mkdir /data/media 0770 media_rw media_rw
@@ -117,6 +119,13 @@ service wpa_supplicant /system/bin/wpa_supplicant \
     socket wpa_wlan0 dgram 660 wifi wifi
     disabled
     oneshot
+
+# Mantem o openrecoveryscript armado: o RecoverySystem.handleAftermath() apaga o
+# /cache/recovery a cada BOOT_COMPLETED
+service clear_recovery /system/bin/clear_recovery_mode --arm-twrp /cache --watch
+    class core
+    user root
+    group root
 
 # Sensores (blob do stock)
 service sensord /system/bin/sensord

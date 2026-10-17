@@ -1,0 +1,98 @@
+#!/bin/bash
+# Testes do clear_recovery_mode no host: PARAM e RTC falsos em arquivos esparsos.
+# uso: tools/test-clear-recovery-mode.sh
+DEV=$(cd "$(dirname "$0")/.." && pwd)
+ROOT=$(cd "$DEV/../../.." && pwd)
+T=$(mktemp -d "$ROOT/out/lt02wifi-tests.XXXXXX") || exit 1
+trap 'rm -rf "$T"' EXIT
+falhas=0
+ok()    { echo "ok    $1"; }
+falha() { echo "FALHA $1"; falhas=$((falhas+1)); }
+
+cc -O2 -Wall -Werror -o "$T/crm" "$DEV/clear_recovery_mode/clear_recovery_mode.c" || { echo "FALHA compilar"; exit 1; }
+
+VB=$((0x7f0010))
+BR0=$((0xd4010014))
+param() { # param <valid_boot>: PARAM de 8 MB com a struct preenchida como no aparelho
+    truncate -s 8M "$T/param"
+    printf '\x21\x43\x65\x87' | dd of="$T/param" conv=notrunc status=none
+    printf '\x01\x02\x02\x02' | dd of="$T/param" bs=1 seek=$((0x7f0035)) conv=notrunc status=none
+    printf "\\x$(printf %02x "$1")" | dd of="$T/param" bs=1 seek=$VB conv=notrunc status=none
+}
+byte() { od -An -tu1 -j "$2" -N1 "$1" | tr -d ' '; }
+rtc() { # rtc <hex de 4 bytes little endian>: /dev/mem falso com o RTC_BR0
+    rm -f "$T/mem"; truncate -s $((0xd4011000)) "$T/mem"
+    printf "$1" | dd of="$T/mem" bs=1 seek=$BR0 conv=notrunc status=none
+}
+word() { od -An -tx4 -j $BR0 -N4 "$T/mem" | tr -d ' '; }
+
+# 1. valid_boot 0 vira 1 e nada mais muda
+param 0; cp "$T/param" "$T/esperado"; printf '\x01' | dd of="$T/esperado" bs=1 seek=$VB conv=notrunc status=none
+"$T/crm" --param "$T/param" --mem none >/dev/null; rc=$?
+[ $rc -eq 0 ] && cmp -s "$T/param" "$T/esperado" && ok "valid_boot 0 -> 1, resto igual" || falha "valid_boot 0 -> 1 (rc=$rc)"
+
+# 2. Rodar de novo nao muda nada
+"$T/crm" --param "$T/param" --mem none >/dev/null; rc=$?
+[ $rc -eq 0 ] && cmp -s "$T/param" "$T/esperado" && ok "idempotente" || falha "segunda passada mudou a PARAM (rc=$rc)"
+
+# 3. Valor inesperado: sai 4 e nao grava
+param 7; cp "$T/param" "$T/antes"
+"$T/crm" --param "$T/param" --mem none >/dev/null; rc=$?
+[ $rc -eq 4 ] && cmp -s "$T/param" "$T/antes" && ok "valid_boot=7 recusado sem gravar" || falha "valid_boot=7 (rc=$rc)"
+
+# 4. -n so le
+param 0; cp "$T/param" "$T/antes"
+"$T/crm" -n --param "$T/param" --mem none >/dev/null; rc=$?
+[ $rc -eq 0 ] && cmp -s "$T/param" "$T/antes" && ok "-n nao grava" || falha "-n gravou (rc=$rc)"
+
+# 5. RTC_BR0: "reco" vira 0; outro valor fica
+param 1; rtc '\x6f\x63\x65\x72'
+"$T/crm" --param "$T/param" --mem "$T/mem" >/dev/null; rc=$?
+[ $rc -eq 0 ] && [ "$(word)" = 00000000 ] && ok "RTC_BR0 reco -> 0" || falha "RTC_BR0 reco ficou $(word) (rc=$rc)"
+rtc '\x78\x56\x34\x12'
+"$T/crm" --param "$T/param" --mem "$T/mem" >/dev/null
+[ "$(word)" = 12345678 ] && ok "RTC_BR0 com outro valor fica" || falha "RTC_BR0 mudou para $(word)"
+rm -f "$T/mem"
+
+# 6. --arm-twrp: o script so usa comandos que o ORS do TWRP conhece, chama este
+#    binario e termina num comando desconhecido (senao o TWRP reinicia sozinho)
+mkdir "$T/cache"
+"$T/crm" --param "$T/param" --mem none --arm-twrp "$T/cache" >/dev/null; rc=$?
+ors=$T/cache/recovery/openrecoveryscript
+if [ $rc -eq 0 ] && [ -f "$ors" ] && [ ! -e "$ors.tmp" ]; then
+    # Comandos do openrecoveryscript.cpp do TWRP android-9.0 (3.7)
+    conhecidos=" backup cmd decrypt fixcontexts fixpermissions fixperms format install mkdir mount print reboot remountrw restore set sideload umount unmount wipe "
+    cmds=$(awk '{print $1}' "$ors")
+    ultimo=$(echo "$cmds" | tail -1)
+    antes=$(echo "$cmds" | head -n -1)
+    ruins=$(for c in $antes; do case "$conhecidos" in *" $c "*) ;; *) echo "$c";; esac; done)
+    case "$conhecidos" in *" $ultimo "*) desconhecido=nao;; *) desconhecido=sim;; esac
+    if [ -z "$ruins" ] && [ $desconhecido = sim ] && grep -qx 'cmd /system/bin/clear_recovery_mode' "$ors" \
+       && ! grep -q '^reboot' "$ors"; then
+        ok "openrecoveryscript armado e para no TWRP"
+    else
+        falha "openrecoveryscript: desconhecidos antes do fim=[$ruins] ultimo=$ultimo"
+    fi
+else
+    falha "--arm-twrp (rc=$rc)"
+fi
+
+# 7. --watch rearma quando o script some (o handleAftermath apaga no BOOT_COMPLETED)
+volta() { for i in $(seq 30); do [ -f "$ors" ] && return 0; sleep 0.1; done; return 1; }
+rm -rf "$T/cache"; mkdir "$T/cache"
+"$T/crm" --param "$T/param" --mem none --arm-twrp "$T/cache" --watch >/dev/null 2>&1 &
+pid=$!
+if volta; then
+    rm -f "$ors"; volta && r1=sim || r1=nao
+    rm -f "$ors"; volta && r2=sim || r2=nao
+    [ $r1 = sim ] && [ $r2 = sim ] && ok "--watch rearma depois de apagado (2 vezes)" \
+        || falha "--watch nao rearmou (1a: $r1, 2a: $r2)"
+else
+    falha "--watch nao armou no inicio"
+fi
+kill $pid 2>/dev/null; wait $pid 2>/dev/null
+
+"$T/crm" --param "$T/param" --mem none --watch >/dev/null 2>&1; rc=$?
+[ $rc -eq 2 ] && ok "--watch sem --arm-twrp recusado" || falha "--watch sem --arm-twrp (rc=$rc)"
+
+[ $falhas -eq 0 ] && echo PASSOU || { echo "$falhas falha(s)"; exit 1; }
