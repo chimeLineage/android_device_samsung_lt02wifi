@@ -40,6 +40,11 @@ BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_FLASH_BLOCK_SIZE := 131072
 TARGET_USERIMAGES_USE_EXT4 := true
 
+# Oreo: binder de 64 bits (o kernel tem o binder com hwbinder/vndbinder portado) e
+# manifesto dos HALs, que entram por passthrough (sem Treble)
+TARGET_USES_64_BIT_BINDER := true
+DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/manifest.xml
+
 # Blobs KitKat com relocação de texto (libgpucsc, libippsp, liblvvefs)
 TARGET_NEEDS_PLATFORM_TEXT_RELOCATIONS := true
 
