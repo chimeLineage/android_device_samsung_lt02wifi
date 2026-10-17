@@ -1,0 +1,5 @@
+# Bring-up: adbd ja sobe root. O "adb root" reinicia o adbd e o gadget legado nao
+# re-enumera, entao o PC fica com uma conexao morta. post-fs porque os rc do
+# /system/etc/init so sao lidos no mount_all.
+on post-fs
+    setprop cm.service.adb.root 1
