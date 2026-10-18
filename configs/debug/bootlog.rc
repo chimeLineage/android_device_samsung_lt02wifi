@@ -5,3 +5,11 @@ service bootlog /system/bin/logcat -b all -v threadtime -f /cache/bootlog.txt -r
     user root
     group root log system readproc
     seclabel u:r:shell:s0
+
+# Boot que nao fecha volta sozinho pro TWRP (configs/debug/bootwatch.sh).
+service bootwatch /system/bin/sh /system/etc/bootwatch.sh
+    class late_start
+    user root
+    group root system
+    oneshot
+    seclabel u:r:shell:s0
