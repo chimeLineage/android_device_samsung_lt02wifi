@@ -4,7 +4,9 @@
  * O bootloader do SM-T210 zera o valid_boot (PARAM+0x7f0010) quando atende um
  * pedido de recovery por software, e dai em diante so boota o recovery ate
  * alguem gravar 1 de novo. O recovery stock gravava; o TWRP nao grava. Este
- * programa grava o 1 e limpa o "reco" que o kernel deixa no RTC_BR0.
+ * programa grava o 1 e limpa o "reco" que o kernel deixa no RTC_BR0, menos quando
+ * o bootguard do kernel (CONFIG_LT02_BOOTGUARD) esta armado: ai o "reco" e dele, e e o
+ * que leva um panic do boot pro TWRP; o kernel devolve o valor antigo no desarme.
  *
  * Com --arm-twrp DIR ele tambem deixa DIR/recovery/openrecoveryscript, que o
  * TWRP roda ao subir: o script chama este programa e termina num comando
@@ -12,7 +14,9 @@
  * Com --watch ele fica rearmando, porque o RecoverySystem.handleAftermath()
  * apaga o /cache/recovery a cada BOOT_COMPLETED.
  *
- * uso: clear_recovery_mode [-n] [--param ARQ] [--mem ARQ|none] [--arm-twrp DIR [--watch]]
+ * uso: clear_recovery_mode [-n] [--param ARQ] [--mem ARQ|none] [--bootguard ARQ]
+ *                          [--arm-twrp DIR [--watch]]
+ * --bootguard: o parametro armed do bootguard (padrao BOOTGUARD_DEFAULT); ausente = desarmado.
  * saida: 0 ok, 1 erro de E/S, 2 uso, 4 valid_boot com valor inesperado
  */
 #define _FILE_OFFSET_BITS 64
@@ -35,6 +39,7 @@
 #define RTC_BASE 0xd4010000ULL
 #define RTC_BR0 0x14
 #define RECO 0x7265636fu /* "reco" */
+#define BOOTGUARD_DEFAULT "/sys/module/lt02_bootguard/parameters/armed"
 
 static const char ors_script[] =
     "print lt02wifi: devolvendo o valid_boot\n"
@@ -104,7 +109,25 @@ out:
     return rc;
 }
 
-static int fix_rtc(const char *path) {
+/* 1 armado, 0 desarmado ou sem bootguard (arquivo ausente: TWRP, kernel antigo), -1 erro. */
+static int bootguard_armed(const char *path) {
+    char v[4] = "";
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        if (errno == ENOENT) return 0;
+        say("abrir %s: %s", path, strerror(errno));
+        return -1;
+    }
+    ssize_t n = read(fd, v, sizeof v - 1);
+    close(fd);
+    if (n < 1 || (v[0] != '0' && v[0] != '1')) {
+        say("ler %s: %s", path, n < 0 ? strerror(errno) : "valor inesperado");
+        return -1;
+    }
+    return v[0] == '1';
+}
+
+static int fix_rtc(const char *path, const char *bootguard) {
     int fd = open(path, (dry_run ? O_RDONLY : O_RDWR) | O_SYNC | O_CLOEXEC);
     if (fd < 0) {
         say("abrir %s: %s", path, strerror(errno));
@@ -119,8 +142,12 @@ static int fix_rtc(const char *path) {
     }
     volatile uint32_t *br0 = rtc + RTC_BR0 / 4;
     int rc = 0;
+    int armado = *br0 == RECO ? bootguard_armed(bootguard) : 0;
     if (*br0 != RECO) {
         say("RTC_BR0=0x%08x, nada a fazer", *br0);
+    } else if (armado) {
+        if (armado < 0) rc = 1;
+        say("RTC_BR0=reco %s, fica", armado > 0 ? "do bootguard armado" : "e o bootguard nao deu pra ler");
     } else if (dry_run) {
         say("RTC_BR0=reco (-n: nao gravei)");
     } else {
@@ -207,7 +234,7 @@ static int watch_twrp(const char *dir) {
 }
 
 int main(int argc, char **argv) {
-    const char *param = PARAM_DEFAULT, *mem = "/dev/mem", *twrp_dir = NULL;
+    const char *param = PARAM_DEFAULT, *mem = "/dev/mem", *twrp_dir = NULL, *bootguard = BOOTGUARD_DEFAULT;
     int watch = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-n")) {
@@ -218,10 +245,13 @@ int main(int argc, char **argv) {
             param = argv[++i];
         } else if (!strcmp(argv[i], "--mem") && i + 1 < argc) {
             mem = argv[++i];
+        } else if (!strcmp(argv[i], "--bootguard") && i + 1 < argc) {
+            bootguard = argv[++i];
         } else if (!strcmp(argv[i], "--arm-twrp") && i + 1 < argc) {
             twrp_dir = argv[++i];
         } else {
-            fprintf(stderr, "uso: %s [-n] [--param ARQ] [--mem ARQ|none] [--arm-twrp DIR [--watch]]\n", argv[0]);
+            fprintf(stderr, "uso: %s [-n] [--param ARQ] [--mem ARQ|none] [--bootguard ARQ] [--arm-twrp DIR [--watch]]\n",
+                    argv[0]);
             return 2;
         }
     }
@@ -231,7 +261,7 @@ int main(int argc, char **argv) {
     }
     int rc = fix_param(param);
     if (strcmp(mem, "none") != 0) {
-        int r = fix_rtc(mem);
+        int r = fix_rtc(mem, bootguard);
         if (!rc) rc = r;
     }
     if (twrp_dir) {

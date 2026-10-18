@@ -45,14 +45,29 @@ param 0; cp "$T/param" "$T/antes"
 "$T/crm" -n --param "$T/param" --mem none >/dev/null; rc=$?
 [ $rc -eq 0 ] && cmp -s "$T/param" "$T/antes" && ok "-n nao grava" || falha "-n gravou (rc=$rc)"
 
-# 5. RTC_BR0: "reco" vira 0; outro valor fica
+# 5. RTC_BR0 sem bootguard (TWRP, kernel antigo): "reco" vira 0; outro valor fica
+SEM=(--bootguard "$T/sem-bootguard")
 param 1; rtc '\x6f\x63\x65\x72'
-"$T/crm" --param "$T/param" --mem "$T/mem" >/dev/null; rc=$?
+"$T/crm" --param "$T/param" --mem "$T/mem" "${SEM[@]}" >/dev/null; rc=$?
 [ $rc -eq 0 ] && [ "$(word)" = 00000000 ] && ok "RTC_BR0 reco -> 0" || falha "RTC_BR0 reco ficou $(word) (rc=$rc)"
 rtc '\x78\x56\x34\x12'
-"$T/crm" --param "$T/param" --mem "$T/mem" >/dev/null
+"$T/crm" --param "$T/param" --mem "$T/mem" "${SEM[@]}" >/dev/null
 [ "$(word)" = 12345678 ] && ok "RTC_BR0 com outro valor fica" || falha "RTC_BR0 mudou para $(word)"
-rm -f "$T/mem"
+
+# 5b. Bootguard do kernel armado: o "reco" e dele (leva um panic do boot pro TWRP), fica;
+#     desarmado, limpa; ilegivel, fica e sai 1 com o erro no log
+echo 1 > "$T/armed"; rtc '\x6f\x63\x65\x72'
+saida=$("$T/crm" --param "$T/param" --mem "$T/mem" --bootguard "$T/armed"); rc=$?
+[ $rc -eq 0 ] && [ "$(word)" = 7265636f ] && echo "$saida" | grep -q "RTC_BR0=reco do bootguard armado, fica" \
+    && ok "bootguard armado: reco fica" || falha "bootguard armado: RTC_BR0=$(word) rc=$rc saida=[$saida]"
+echo 0 > "$T/armed"
+"$T/crm" --param "$T/param" --mem "$T/mem" --bootguard "$T/armed" >/dev/null; rc=$?
+[ $rc -eq 0 ] && [ "$(word)" = 00000000 ] && ok "bootguard desarmado: reco -> 0" || falha "bootguard desarmado: RTC_BR0=$(word) rc=$rc"
+echo 1 > "$T/armed"; chmod 000 "$T/armed"; rtc '\x6f\x63\x65\x72'
+saida=$("$T/crm" --param "$T/param" --mem "$T/mem" --bootguard "$T/armed"); rc=$?
+[ $rc -eq 1 ] && [ "$(word)" = 7265636f ] && echo "$saida" | grep -q "abrir $T/armed: Permission denied" \
+    && ok "bootguard ilegivel: reco fica, sai 1" || falha "bootguard ilegivel: RTC_BR0=$(word) rc=$rc saida=[$saida]"
+rm -f "$T/mem" "$T/armed"
 
 # 6. --arm-twrp: o script so usa comandos que o ORS do TWRP conhece, chama este
 #    binario e termina num comando desconhecido (senao o TWRP reinicia sozinho)
