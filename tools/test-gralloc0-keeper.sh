@@ -9,11 +9,16 @@ ROOT=$(cd "$DEV/../../.." && pwd)
 mkdir -p "$ROOT/out" && T=$(mktemp -d "$ROOT/out/lt02wifi-tests.XXXXXX") || exit 1
 trap 'rm -rf "$T"' EXIT
 
-INC="-I$DEV/graphics -I$ROOT/hardware/libhardware/include -I$ROOT/system/core/libcutils/include
-     -I$ROOT/system/core/libsystem/include -I$ROOT/system/core/liblog/include"
+# Headers da arvore como -isystem: os do 10 trazem pragmas do clang que o gcc com -Werror recusa
+INC="-I$DEV/graphics -isystem $ROOT/hardware/libhardware/include -isystem $ROOT/system/core/libcutils/include
+     -isystem $ROOT/system/core/libsystem/include -isystem $ROOT/system/core/liblog/include"
+# native_handle.c ate o 9, native_handle.cpp no 10
+NH=$(ls "$ROOT"/system/core/libcutils/native_handle.c* 2>/dev/null | head -1)
+[ -n "$NH" ] || { echo "FALHA native_handle.c* nao achado em system/core/libcutils"; exit 1; }
+case $NH in *.cpp) NHCC="g++ -std=gnu++14" ;; *) NHCC="gcc -std=gnu11" ;; esac
 compila() {  # compila SAIDA FLAGS...
     local out=$1; shift
-    gcc -std=gnu11 -g -O1 -w "$@" $INC -c "$ROOT/system/core/libcutils/native_handle.c" -o "$out.nh.o" &&
+    $NHCC -g -O1 -w "$@" $INC -c "$NH" -o "$out.nh.o" &&
     g++ -std=gnu++14 -g -O1 -Wall -Wextra -Werror "$@" $INC -c "$DEV/graphics/Gralloc0Keeper.cpp" -o "$out.keeper.o" &&
     g++ -std=gnu++14 -g -O1 -Wall -Wextra -Wno-missing-field-initializers "$@" $INC \
         -c "$DEV/tools/test-gralloc0-keeper.cpp" -o "$out.teste.o" &&

@@ -40,9 +40,12 @@ BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE := ext4
 BOARD_FLASH_BLOCK_SIZE := 131072
 TARGET_USERIMAGES_USE_EXT4 := true
 
-# Oreo: binder de 64 bits (o kernel tem o binder com hwbinder/vndbinder portado) e
+# Binder de 64 bits (o kernel tem o binder com hwbinder/vndbinder portado) e
 # manifesto dos HALs, que entram por passthrough (sem Treble)
 TARGET_USES_64_BIT_BINDER := true
+
+# APEX achatado: o APEX atualizavel monta com loop + dm-verity, e o kernel 3.4 nao tem dm-verity
+TARGET_FLATTEN_APEX := true
 DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/manifest.xml
 
 # Blobs KitKat com relocação de texto (libgpucsc, libippsp, liblvvefs)
@@ -98,5 +101,3 @@ TARGET_SYSTEM_PROP := $(DEVICE_PATH)/system.prop
 # Recovery: ramdisk em lzma pra caber no limite do bootloader (o stock tinha 8,5 MB; o gzip deu 9,3)
 LZMA_RAMDISK_TARGETS := recovery
 
-# EGL do KitKat da Marvell: query 1000 no Surface (frameworks/native/libs/gui)
-TARGET_HAS_MRVL_LEGACY_EGL := true

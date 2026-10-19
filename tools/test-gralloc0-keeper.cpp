@@ -6,8 +6,9 @@
 //  - registerBuffer de handle do proprio pid nao faz nada (marca registrado=0); de outro pid mapeia;
 //  - unregisterBuffer so desfaz o mapeamento de handle registrado=1;
 //  - lock de buffer comum com node morto falha (no aparelho: gcmkVERIFY_OBJECT e panic).
-// As funcoes importa/libera/aloca abaixo repetem o GrallocMapper::importBuffer/freeBuffer e o
-// Gralloc0Allocator::allocate (com o callback do libui que importa) de graphics/.
+// As funcoes importa/libera/aloca abaixo repetem o KeeperMapperHal::importBuffer/freeBuffer
+// (graphics/Mapper.cpp) e o KeeperAllocatorHal::allocateBuffers com o freeBuffers que o
+// Allocator.h do 10 chama depois do callback do libui que importa (graphics/Allocator.cpp).
 // O controle roda o fluxo do 8.1 puro (native_handle_clone e free logo depois do import) e
 // tem que falhar nos dois pontos que o keeper conserta.
 #include "Gralloc0Keeper.h"
@@ -154,7 +155,7 @@ int blobLock(const gralloc_module_t*, buffer_handle_t h, int, int, int, int, int
     return 0;
 }
 
-// GrallocMapper::importBuffer
+// KeeperMapperHal::importBuffer (graphics/Mapper.cpp)
 native_handle_t* importa(Gralloc0Keeper& k, buffer_handle_t raw) {
     native_handle_t* c = Gralloc0Keeper::clone(raw);
     if (!c) return nullptr;
@@ -167,7 +168,7 @@ native_handle_t* importa(Gralloc0Keeper& k, buffer_handle_t raw) {
     return c;
 }
 
-// GrallocMapper::freeBuffer
+// KeeperMapperHal::freeBuffer (graphics/Mapper.cpp)
 void libera(Gralloc0Keeper& k, native_handle_t* c) {
     gBlob->module.unregisterBuffer(&gBlob->module, c);
     k.release(c);
@@ -175,7 +176,7 @@ void libera(Gralloc0Keeper& k, native_handle_t* c) {
     native_handle_delete(c);
 }
 
-// Gralloc0Allocator::allocate com o callback do libui (Gralloc2::Allocator) importando
+// KeeperAllocatorHal::allocateBuffers, o callback do libui importando e o freeBuffers (graphics/Allocator.cpp)
 native_handle_t* aloca(Gralloc0Keeper& k, int usage) {
     buffer_handle_t h;
     int stride;

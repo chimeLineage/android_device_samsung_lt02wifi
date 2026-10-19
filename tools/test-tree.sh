@@ -166,6 +166,16 @@ else
     echo "pula  sdcardfs: o do kernel conhece multiuser (ou nao existe)"
 fi
 
+# 6j. Composer: o handle de framebuffer do gralloc.mrvl tem fd -1 no data[0] e nao atravessa
+#     binder, entao o composer@2.1 (que adapta o hwcomposer.mrvl) roda passthrough no SurfaceFlinger
+if awk '/<name>android.hardware.graphics.composer<\/name>/{s=1; next} s && /<transport/{print; exit}' "$DEV/manifest.xml" \
+       | grep -q '>passthrough<' && grep -q 'android.hardware.graphics.composer@2.1-impl' "$DEV/device.mk" \
+       && ! grep -q 'graphics.composer@2.1-service' "$DEV/device.mk"; then
+    ok "composer@2.1 passthrough no SurfaceFlinger (HWC2On1Adapter)"
+else
+    falha "composer: manifest sem passthrough, sem o composer@2.1-impl ou com o composer@2.1-service"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then

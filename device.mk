@@ -30,9 +30,11 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.usb.accessory.xml:system/etc/permissions/android.hardware.usb.accessory.xml \
     frameworks/native/data/etc/android.hardware.usb.host.xml:system/etc/permissions/android.hardware.usb.host.xml
 
-# HIDL do Oreo: os HALs legados (blobs do KitKat) entram por passthrough (manifest.xml)
-# graphics: allocator e mapper do device (graphics/), no lugar dos -impl padrao
+# HIDL: os HALs legados (blobs do KitKat) entram por passthrough (manifest.xml)
+# graphics: allocator e mapper do device (graphics/), no lugar dos -impl padrao; o composer@2.1-impl
+# adapta o hwcomposer.mrvl (HWC 1.x) com o HWC2On1Adapter (HwcLoader), dentro do SurfaceFlinger
 PRODUCT_PACKAGES += \
+    android.hardware.graphics.composer@2.1-impl \
     android.hardware.audio@2.0-impl \
     android.hardware.audio.effect@2.0-impl \
     android.hardware.configstore@1.0-service \

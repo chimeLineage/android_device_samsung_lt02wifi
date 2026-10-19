@@ -1,25 +1,26 @@
 Query 1000 do libEGL_MRVL do KitKat (largura, altura e formato de uma vez).
-No 15.1 o libgui e Android.bp, que nao le o BoardConfig: a flag vai direto, e o patch so e aplicado nesta arvore.
+No 10 o libgui e Android.bp, que nao le o BoardConfig: a flag vai direto no libgui_defaults, e o
+patch so e aplicado nesta arvore.
 
 diff --git a/libs/gui/Android.bp b/libs/gui/Android.bp
-index 3996305..3880c89 100644
+index a63412e..c2fd54e 100644
 --- a/libs/gui/Android.bp
 +++ b/libs/gui/Android.bp
-@@ -60,6 +60,9 @@ cc_library_shared {
-         "-Wno-documentation",
+@@ -22,6 +22,9 @@ cc_defaults {
  
-         "-DDEBUG_ONLY_CODE=0",
+     double_loadable: true,
+ 
++    // lt02wifi: query 1000 do libEGL_MRVL do KitKat (o Android.bp nao ve o BoardConfig)
++    cflags: ["-DMRVL_LEGACY_WINDOW_QUERY"],
 +
-+        // lt02wifi: query 1000 do libEGL_MRVL do KitKat (o Android.bp nao ve o BoardConfig)
-+        "-DMRVL_LEGACY_WINDOW_QUERY",
-     ],
+     defaults: ["libgui_bufferqueue-defaults"],
  
-     product_variables: {
+     srcs: [
 diff --git a/libs/gui/Surface.cpp b/libs/gui/Surface.cpp
-index 5b1c599..2b8df12 100644
+index b822319..295f49c 100644
 --- a/libs/gui/Surface.cpp
 +++ b/libs/gui/Surface.cpp
-@@ -800,6 +800,17 @@ void Surface::querySupportedTimestampsLocked() const {
+@@ -883,6 +883,17 @@ void Surface::querySupportedTimestampsLocked() const {
  int Surface::query(int what, int* value) const {
      ATRACE_CALL();
      ALOGV("Surface::query");

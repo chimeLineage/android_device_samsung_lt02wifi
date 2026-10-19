@@ -1,5 +1,5 @@
-<!-- HALs do lt02wifi no 8.1 (sem Treble). Os HALs legados do KitKat entram por passthrough;
-     o SurfaceFlinger usa o hwcomposer HWC1 direto, entao nao ha composer aqui. -->
+<!-- HALs do lt02wifi no 10 (sem Treble). Os HALs legados do KitKat entram por passthrough;
+     o hwcomposer HWC1 entra pelo composer@2.1 com o HWC2On1Adapter. -->
 <manifest version="1.0" type="device">
     <hal format="hidl">
         <name>android.hardware.audio</name>
@@ -47,6 +47,17 @@
         <version>2.0</version>
         <interface>
             <name>IAllocator</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
+    <!-- No processo do SurfaceFlinger: o handle de framebuffer do gralloc.mrvl tem fd -1 no
+         data[0] e nao atravessa binder (tools/test-tree.sh 6j) -->
+    <hal format="hidl">
+        <name>android.hardware.graphics.composer</name>
+        <transport arch="32">passthrough</transport>
+        <version>2.1</version>
+        <interface>
+            <name>IComposer</name>
             <instance>default</instance>
         </interface>
     </hal>

@@ -9,8 +9,9 @@ DEV=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=$(cd "$DEV/../../.." && pwd)
 mkdir -p "$ROOT/out" && T=$(mktemp -d "$ROOT/out/lt02wifi-tests.XXXXXX") || exit 1
 trap 'rm -rf "$T"' EXIT
-INC="-I$ROOT/hardware/libhardware/include -I$ROOT/system/core/libcutils/include
-     -I$ROOT/system/core/libsystem/include -I$ROOT/system/core/liblog/include"
+# Headers da arvore como -isystem: os do 10 trazem pragmas do clang que o gcc com -Werror recusa
+INC="-isystem $ROOT/hardware/libhardware/include -isystem $ROOT/system/core/libcutils/include
+     -isystem $ROOT/system/core/libsystem/include -isystem $ROOT/system/core/liblog/include"
 SAN="-fsanitize=address,undefined -fno-omit-frame-pointer"
 
 cat > "$T/falso.c" <<'EOF'

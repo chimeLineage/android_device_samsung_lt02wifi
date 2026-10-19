@@ -1,6 +1,7 @@
-// allocator e mapper do 8.1 pro gralloc.mrvl (gralloc0 do KitKat): o handle original vive
-// enquanto houver clone dele no processo (Gralloc0Keeper.h). O passthrough acha os .so pelo
-// prefixo android.hardware.graphics.<x>@2.0-impl, entao os -impl padrao saem do device.mk.
+// allocator e mapper do 10 pro gralloc.mrvl (gralloc0 do KitKat): a HAL e a do upstream
+// (allocator/mapper-passthrough), com o alloc, o import e o free pelo Gralloc0Keeper: o handle
+// original vive enquanto houver clone dele no processo (Gralloc0Keeper.h). O passthrough acha os
+// .so pelo prefixo android.hardware.graphics.<x>@2.0-impl, entao os -impl padrao saem do device.mk.
 
 cc_library_shared {
     name: "libgralloc0keeper",
@@ -20,8 +21,9 @@ cc_library_shared {
     defaults: ["hidl_defaults"],
     vendor: true,
     relative_install_path: "hw",
-    srcs: ["Gralloc0Allocator.cpp"],
+    srcs: ["Allocator.cpp"],
     cppflags: ["-Wall", "-Wextra", "-Werror"],
+    header_libs: ["android.hardware.graphics.allocator@2.0-passthrough"],
     shared_libs: [
         "android.hardware.graphics.allocator@2.0",
         "libbase",
@@ -33,9 +35,6 @@ cc_library_shared {
         "liblog",
         "libutils",
     ],
-    header_libs: [
-        "libgrallocmapperincludes",
-    ],
 }
 
 cc_library_shared {
@@ -43,8 +42,9 @@ cc_library_shared {
     defaults: ["hidl_defaults"],
     vendor: true,
     relative_install_path: "hw",
-    srcs: ["GrallocMapper.cpp", "Gralloc0Mapper.cpp"],
+    srcs: ["Mapper.cpp"],
     cppflags: ["-Wall", "-Wextra", "-Werror"],
+    header_libs: ["android.hardware.graphics.mapper@2.0-passthrough"],
     shared_libs: [
         "android.hardware.graphics.mapper@2.0",
         "libbase",
@@ -56,8 +56,5 @@ cc_library_shared {
         "liblog",
         "libsync",
         "libutils",
-    ],
-    header_libs: [
-        "libgrallocmapperincludes",
     ],
 }
