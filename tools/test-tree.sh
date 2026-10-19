@@ -121,6 +121,30 @@ else
     falha "graphics: device.mk com -impl padrao ('$padrao'), $nossos -impl-lt02wifi, velhos no out/: ${velhos:-nenhum}"
 fi
 
+# 6g. Todo Android.bp do device esta na lista subdirs do Android.bp da raiz do device: o soong
+#     do 8.1 nao desce sozinho, e o PRODUCT_PACKAGES nao reclama de modulo que nao existe
+#     (o build #13 saiu sem allocator e sem mapper). Depois de um build mais novo que o
+#     graphics/Android.bp, os modulos do HAL tem que estar no out/.
+listados=$(sed -n '/^subdirs/,/]/p' "$DEV/Android.bp" 2>/dev/null | grep -o '"[^"]*"' | tr -d '"' | sort)
+achados=$(cd "$DEV" && find . -mindepth 2 -name Android.bp -printf '%h\n' | sed 's|^\./||' | sort)
+if [ -n "$achados" ] && [ "$listados" = "$achados" ]; then
+    ok "Android.bp alcancaveis pelo soong: $(echo $achados)"
+else
+    falha "Android.bp: subdirs lista '$(echo $listados)', existem '$(echo $achados)'"
+fi
+if [ "$OUT/system/build.prop" -nt "$DEV/graphics/Android.bp" ]; then
+    faltam_hal=""
+    for f in vendor/lib/hw/android.hardware.graphics.allocator@2.0-impl-lt02wifi.so \
+             vendor/lib/hw/android.hardware.graphics.mapper@2.0-impl-lt02wifi.so \
+             vendor/lib/libgralloc0keeper.so; do
+        [ -f "$OUT/system/$f" ] || faltam_hal="$faltam_hal $f"
+    done
+    [ -z "$faltam_hal" ] && ok "HAL do gralloc0 no out/ do ultimo build" \
+        || falha "HAL do gralloc0 fora do out/ do ultimo build:$faltam_hal"
+else
+    echo "pula  HAL do gralloc0 no out/: nenhum build depois do graphics/Android.bp"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
