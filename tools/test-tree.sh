@@ -93,14 +93,32 @@ else
     falha "galcore: sem subsystem '${classe:-?}' com dirname /dev/graphics, ou sem a permissao, em $UEV"
 fi
 
-# 6e. gralloc no processo do SurfaceFlinger: o gralloc.mrvl (blob do 4.4) so aloca buffer de
-#     framebuffer no mesmo modulo em que o HWC abriu o fb (fb_device_open); no allocator a
-#     parte, o 8.1 recebia NO_RESOURCES sem nenhuma syscall (build #11). Allocator passthrough.
+# 6e. Allocator passthrough: no gralloc.mrvl (blob do 4.4) quem segura o buffer e o handle
+#     original no processo que alocou (node da GPU), nao os fds. Com o allocator@2.0-service
+#     o original morre noutro processo e o clone do SurfaceFlinger fica com o node morto.
 if awk '/<name>android.hardware.graphics.allocator<\/name>/{s=1; next} s && /<transport/{print; exit}' "$DEV/manifest.xml" \
        | grep -q '>passthrough<' && ! grep -q 'graphics.allocator@2.0-service' "$DEV/device.mk"; then
-    ok "allocator passthrough (gralloc junto do HWC)"
+    ok "allocator passthrough (o original vive no processo que aloca)"
 else
     falha "allocator: manifest sem passthrough ou device.mk com o allocator@2.0-service"
+fi
+
+# 6f. allocator e mapper do device (graphics/, Gralloc0Keeper): o teste no host passa, o
+#     device.mk usa os -impl-lt02wifi e nenhum -impl padrao fica no out/ (o passthrough abre
+#     todo .so com o prefixo android.hardware.graphics.<x>@2.0-impl)
+if "$DEV/tools/test-gralloc0-keeper.sh" >/dev/null 2>&1; then
+    ok "Gralloc0Keeper contra o gralloc0 falso (ASan, TSan)"
+else
+    falha "Gralloc0Keeper (rode tools/test-gralloc0-keeper.sh)"
+fi
+padrao=$(grep -oE 'android\.hardware\.graphics\.(allocator|mapper)@2\.0-impl( |$)' "$DEV/device.mk")
+nossos=$(grep -cE 'android\.hardware\.graphics\.(allocator|mapper)@2\.0-impl-lt02wifi' "$DEV/device.mk")
+velhos=$(ls "$OUT"/system/vendor/lib/hw/android.hardware.graphics.allocator@2.0-impl.so \
+            "$OUT"/system/vendor/lib/hw/android.hardware.graphics.mapper@2.0-impl.so 2>/dev/null)
+if [ -z "$padrao" ] && [ "$nossos" = 2 ] && [ -z "$velhos" ]; then
+    ok "graphics -impl-lt02wifi no device.mk, sem -impl padrao no out/"
+else
+    falha "graphics: device.mk com -impl padrao ('$padrao'), $nossos -impl-lt02wifi, velhos no out/: ${velhos:-nenhum}"
 fi
 
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)

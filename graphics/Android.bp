@@ -1,0 +1,63 @@
+// allocator e mapper do 8.1 pro gralloc.mrvl (gralloc0 do KitKat): o handle original vive
+// enquanto houver clone dele no processo (Gralloc0Keeper.h). O passthrough acha os .so pelo
+// prefixo android.hardware.graphics.<x>@2.0-impl, entao os -impl padrao saem do device.mk.
+
+cc_library_shared {
+    name: "libgralloc0keeper",
+    vendor: true,
+    srcs: ["Gralloc0Keeper.cpp"],
+    cppflags: ["-Wall", "-Wextra", "-Werror"],
+    shared_libs: [
+        "libcutils",
+        "libhardware",
+        "liblog",
+    ],
+    export_include_dirs: ["."],
+}
+
+cc_library_shared {
+    name: "android.hardware.graphics.allocator@2.0-impl-lt02wifi",
+    defaults: ["hidl_defaults"],
+    vendor: true,
+    relative_install_path: "hw",
+    srcs: ["Gralloc0Allocator.cpp"],
+    cppflags: ["-Wall", "-Wextra", "-Werror"],
+    shared_libs: [
+        "android.hardware.graphics.allocator@2.0",
+        "libbase",
+        "libcutils",
+        "libgralloc0keeper",
+        "libhardware",
+        "libhidlbase",
+        "libhidltransport",
+        "liblog",
+        "libutils",
+    ],
+    header_libs: [
+        "libgrallocmapperincludes",
+    ],
+}
+
+cc_library_shared {
+    name: "android.hardware.graphics.mapper@2.0-impl-lt02wifi",
+    defaults: ["hidl_defaults"],
+    vendor: true,
+    relative_install_path: "hw",
+    srcs: ["GrallocMapper.cpp", "Gralloc0Mapper.cpp"],
+    cppflags: ["-Wall", "-Wextra", "-Werror"],
+    shared_libs: [
+        "android.hardware.graphics.mapper@2.0",
+        "libbase",
+        "libcutils",
+        "libgralloc0keeper",
+        "libhardware",
+        "libhidlbase",
+        "libhidltransport",
+        "liblog",
+        "libsync",
+        "libutils",
+    ],
+    header_libs: [
+        "libgrallocmapperincludes",
+    ],
+}
