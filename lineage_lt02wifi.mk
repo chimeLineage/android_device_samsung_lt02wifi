@@ -1,4 +1,4 @@
-# Produto LineageOS 15.1 do Galaxy Tab 3 7.0 Wi-Fi (SM-T210, lt02wifi)
+# Produto LineageOS do Galaxy Tab 3 7.0 Wi-Fi (SM-T210, lt02wifi)
 
 $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base.mk)
 $(call inherit-product, device/samsung/lt02wifi/device.mk)
