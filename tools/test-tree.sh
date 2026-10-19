@@ -188,6 +188,39 @@ else
     echo "pula  kernel =m: sem .config em $KC"
 fi
 
+# 6l. Politica de audio em XML (o 10 recusa o .conf): parse do XML, cada xi:include copiado pro
+#     mesmo diretorio pelo device.mk, rotas e attachedDevices apontando pra portas que existem,
+#     USE_XML_AUDIO_POLICY_CONF no BoardConfig e nenhum audio_policy.conf instalado
+if python3 -I - "$DEV" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+dev = sys.argv[1]
+mk = open(dev + '/device.mk').read().replace('\\\n', ' ')
+board = open(dev + '/BoardConfig.mk').read()
+xml = dev + '/configs/audio_policy_configuration.xml'
+erros = []
+root = ET.parse(xml).getroot()
+XI = '{http://www.w3.org/2001/XInclude}include'
+copias = re.findall(r':\$\(TARGET_COPY_OUT_VENDOR\)/etc/([\w.]+)', mk)
+if 'audio_policy_configuration.xml' not in copias: erros.append('XML nao copiado pro vendor/etc')
+for inc in root.iter(XI):
+    if inc.get('href') not in copias: erros.append('xi:include sem copia: ' + inc.get('href'))
+for mod in root.iter('module'):
+    portas = {p.get('tagName') for p in mod.iter('devicePort')} | {p.get('name') for p in mod.iter('mixPort')}
+    for r in mod.iter('route'):
+        for n in [r.get('sink')] + r.get('sources').split(','):
+            if n not in portas: erros.append('rota com porta inexistente: ' + n)
+    for it in mod.iter('item'):
+        if it.text not in portas: erros.append('attachedDevice inexistente: ' + it.text)
+if not re.search(r'^USE_XML_AUDIO_POLICY_CONF := 1$', board, re.M): erros.append('BoardConfig sem USE_XML_AUDIO_POLICY_CONF := 1')
+if 'audio_policy.conf' in mk: erros.append('device.mk ainda copia audio_policy.conf')
+print('; '.join(erros)); sys.exit(1 if erros else 0)
+PY
+then
+    ok "politica de audio em XML (includes copiados, rotas validas)"
+else
+    falha "politica de audio em XML (veja a linha acima)"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then

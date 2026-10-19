@@ -62,8 +62,15 @@ PRODUCT_PACKAGES += \
     libaudio-resampler \
     libtinyalsa
 
+# Politica de audio em XML (o 10 nao le o .conf); os modulos do AOSP e os volumes vem dos modelos
+AUDIO_POLICY_AOSP := frameworks/av/services/audiopolicy/config
 PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/configs/audio_policy.conf:system/etc/audio_policy.conf
+    $(LOCAL_PATH)/configs/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
+    $(AUDIO_POLICY_AOSP)/a2dp_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/a2dp_audio_policy_configuration.xml \
+    $(AUDIO_POLICY_AOSP)/usb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usb_audio_policy_configuration.xml \
+    $(AUDIO_POLICY_AOSP)/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
+    $(AUDIO_POLICY_AOSP)/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
+    $(AUDIO_POLICY_AOSP)/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml
 
 # Midia: so os codecs de software do Google por enquanto (ver configs/media_codecs.xml)
 PRODUCT_COPY_FILES += \

@@ -61,6 +61,9 @@ TARGET_LD_SHIM_LIBS := /system/lib/hw/audio.primary.mrvl.so|libshim_audio.so:/sy
 USE_OPENGL_RENDERER := true
 NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
 
+# Audio: politica em XML (configs/audio_policy_configuration.xml); o 10 recusa o .conf
+USE_XML_AUDIO_POLICY_CONF := 1
+
 # Wi-Fi Marvell SD8787 (driver mlan/sd8xxx embutido no kernel, cfg80211)
 BOARD_WLAN_DEVICE := mrvl
 BOARD_HAVE_MARVELL_WIFI := true
