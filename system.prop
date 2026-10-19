@@ -27,3 +27,8 @@ persist.logd.logpersistd.size=256
 # apresenta como 1.3 pro android.hardware.sensors@1.0-impl. hw_get_module olha esta antes do
 # ro.board.platform, que acharia o blob cru e o 1.0-impl aborta (build #14).
 ro.hardware.sensors=lt02wifi
+
+# Armazenamento pelo FUSE: o sdcardfs da Samsung no kernel 3.4 so conhece uid/gid/wgid/derive e
+# recusa as opcoes do sdcard do 8.1 (multiuser, mask, userid, derive_gid), e o daemon aborta
+# ("failed to mount sdcardfs filesystem: Invalid argument", build #15). test-tree.sh 6i.
+ro.sys.sdcardfs=false
