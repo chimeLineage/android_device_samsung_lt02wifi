@@ -221,6 +221,23 @@ else
     falha "politica de audio em XML (veja a linha acima)"
 fi
 
+# 6m. Scripts do init no verificador do proprio build (host_init_verifier do 10): grupo ou usuario
+#     que o 10 tirou (o net_bt_stack parou o build 3 do 17.1 depois de 28 min), comando ou opcao
+#     desconhecidos. Roda quando o out/ ja tem o verificador e o passwd.
+HIV=$ROOT/out/host/linux-x86/bin/host_init_verifier
+PW=$OUT/obj/ETC/passwd_intermediates/passwd
+if [ -x "$HIV" ] && [ -f "$PW" ]; then
+    ruins=""
+    for rc in "$DEV"/rootdir/*.rc "$DEV"/configs/debug/*.rc; do
+        case $(basename "$rc") in ueventd*) continue ;; esac  # sintaxe do ueventd, nao do init
+        "$HIV" "$rc" "$PW" > /dev/null 2>&1 || ruins="$ruins $(basename "$rc")"
+    done
+    [ -z "$ruins" ] && ok "scripts do init passam no host_init_verifier" \
+        || falha "host_init_verifier recusa:$ruins (rode $HIV <rc> $PW)"
+else
+    echo "pula  host_init_verifier: sem $HIV ou $PW"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then

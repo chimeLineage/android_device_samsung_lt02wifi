@@ -30,9 +30,9 @@ on init
     chmod 0664 /sys/class/sec/tsp/cmd
 
     # rfkill do SD8787 (Wi-Fi e Bluetooth)
-    chown bluetooth net_bt_stack /sys/class/rfkill/rfkill0/state
+    chown bluetooth bluetooth /sys/class/rfkill/rfkill0/state
     chmod 0660 /sys/class/rfkill/rfkill0/state
-    chown bluetooth net_bt_stack /sys/class/rfkill/rfkill0/type
+    chown bluetooth bluetooth /sys/class/rfkill/rfkill0/type
     chown system system /sys/class/rfkill/rfkill1/state
 
     # CPU, DDR e GPU
@@ -112,7 +112,7 @@ service macloader /system/bin/macloader
 service mwirelessd /system/bin/MarvellWirelessDaemon
     class main
     user root
-    group system wifi bluetooth net_bt_stack
+    group system wifi bluetooth
 
 # Um supplicant so pra wlan0 e p2p0; no 8.1 o binario fica em /vendor/bin/hw e o
 # framework sobe ele pelo nome wpa_supplicant
