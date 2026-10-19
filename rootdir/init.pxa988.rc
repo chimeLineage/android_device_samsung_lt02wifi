@@ -77,8 +77,9 @@ on fs
 on post-fs
     chown radio system /efs
     chmod 0771 /efs
-    # valid_boot de volta em 1 e TWRP armado (clear_recovery_mode/clear_recovery_mode.c)
-    exec -- /system/bin/clear_recovery_mode --arm-twrp /cache
+    # Sem exec do clear_recovery_mode aqui: o exec segura o init ate ele acabar, e no
+    # build #8 (18/10) ele travou no fsync do /cache e o boot parou antes do on boot.
+    # O servico clear_recovery (abaixo) faz o mesmo no on boot sem bloquear.
 
 on post-fs-data
     mkdir /data/media 0770 media_rw media_rw
@@ -127,8 +128,9 @@ service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
     disabled
     oneshot
 
-# Mantem o openrecoveryscript armado: o RecoverySystem.handleAftermath() apaga o
-# /cache/recovery a cada BOOT_COMPLETED
+# valid_boot de volta em 1, reco do RTC limpo (menos com o bootguard armado) e TWRP armado
+# (clear_recovery_mode/clear_recovery_mode.c); depois fica rearmando o openrecoveryscript,
+# que o RecoverySystem.handleAftermath() apaga a cada BOOT_COMPLETED
 service clear_recovery /system/bin/clear_recovery_mode --arm-twrp /cache --watch
     class core
     user root

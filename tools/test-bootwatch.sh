@@ -1,11 +1,13 @@
 #!/bin/bash
 # Gate test do configs/debug/bootwatch.sh com getprop, pidof, setprop, log, sleep, logcat,
-# dmesg e ps falsos, e do bootlog.rc que o liga (classe core, desarme do bootguard do kernel).
-# uso: tools/test-bootwatch.sh [script] [rc]   (padrao: os do device)
+# dmesg e ps falsos; do bootlog.rc que o liga (on post-fs, desarme do bootguard do kernel); e do
+# init.pxa988.rc (nenhum exec do clear_recovery_mode segurando o init, o servico no lugar).
+# uso: tools/test-bootwatch.sh [script] [rc] [init-rc]   (padrao: os do device)
 set -u
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
 SCRIPT=${1:-$AQUI/configs/debug/bootwatch.sh}
 RC=${2:-$AQUI/configs/debug/bootlog.rc}
+INITRC=${3:-$AQUI/rootdir/init.pxa988.rc}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir "$T/bin"
 # Cada chamada de pidof avanca um contador; o cenario decide o pid e o boot_completed.
@@ -35,7 +37,7 @@ falha() { echo "FALHA $*"; falhas=$((falhas + 1)); }
 # roda <cenario> <setprop esperado (vazio = nenhum)> <amostras> <motivo (vazio = sem foto)>
 #      <contador antes (vazio = sem arquivo)> <contador depois (vazio = apagado)>
 roda() {
-    export CENARIO=$1 ESTADO="$T/$1" BOOTWATCH_DIR="$T/$1/foto" BOOTWATCH_CONT="$T/$1/boots"
+    export CENARIO=$1 ESTADO="$T/$1" BOOTWATCH_DIR="$T/$1/foto" BOOTWATCH_CONT="$T/$1/boots" BOOTWATCH_KMSG="$T/kmsg"
     mkdir -p "$ESTADO"; echo 0 > "$ESTADO/n"; : > "$ESTADO/setprop"
     [ -n "$5" ] && echo "$5" > "$BOOTWATCH_CONT"
     PATH="$T/bin:$PATH" sh "$SCRIPT" >/dev/null 2>&1 &
@@ -50,11 +52,13 @@ roda() {
     else
         [ "$(cat "$F/motivo.txt" 2>/dev/null)" = "$4" ] || { falha "$1: motivo '$(cat "$F/motivo.txt" 2>/dev/null)' (esperado '$4')"; return; }
         grep -qx "LOGCAT -d -b all -v threadtime" "$F/logcat.txt" && grep -qx DMESG "$F/dmesg.txt" && grep -qx "PS -A" "$F/ps.txt" \
-            && [ -e "$F/tombstones.txt" ] || { falha "$1: foto incompleta: $(ls "$F" | paste -sd' ')"; return; }
+            && [ -e "$F/tombstones.txt" ] && cmp -s "$F/last_kmsg.txt" "$T/kmsg" \
+            || { falha "$1: foto incompleta: $(ls "$F" | paste -sd' ')"; return; }
     fi
     echo "ok   $1"
 }
-R="sys.powerctl reboot,recovery fotos=5 cont=0"
+printf '[  9.10] Kernel panic - not syncing: boot anterior\n' > "$T/kmsg"   # o last_kmsg do boot que caiu
+R="sys.powerctl reboot,recovery fotos=6 cont=0"
 roda fecha  ""  3  ""                     1 ""   # boot fecha: sem reboot nem foto, contador apagado
 roda loop   "$R" 6  "trocas=5 amostras=6"  1 0    # 2o boot sem fechar: amostra; pid muda: 5 trocas em 6
 roda parado "$R" 40 "trocas=0 amostras=40" "" 0   # pid fixo, nunca fecha: teto de 40
@@ -62,10 +66,20 @@ roda rapido "$R" 0  "boots=3"              2 0    # 3o boot seguido sem fechar: 
 roda lixo   ""  3  ""                     x ""   # contador ilegivel: comeca do 0, com o erro no log
 roda morre  ""  1  ""                     1 2    # o boot morre no meio: o contador ja subiu no disco
 grep -q "contador $T/lixo/boots ilegivel ('x')" "$T/lixo/log" && echo "ok   lixo no log" || falha "lixo: sem o erro no log"
-# O rc: bootwatch na classe core (sobe no "on boot", sem esperar o /data) e o desarme no boot fechado.
-awk '/^service bootwatch /{s=1; next} /^(service|on) /{s=0} s && $1=="class"{print $2}' "$RC" | grep -qx core \
-    && echo "ok   bootwatch na classe core" || falha "bootwatch fora da classe core em $RC"
+# O rc: bootwatch disabled, sem classe, e ligado no on post-fs (antes do on boot e de qualquer exec
+# que segure o init); o desarme no boot fechado.
+sec() { awk -v h="$1" '$0==h{s=1; next} /^(service|on) /{s=0} s' "$2"; }
+b=$(awk '/^service bootwatch /{s=1; next} /^(service|on) /{s=0} s' "$RC")
+echo "$b" | grep -qx '    disabled' && ! echo "$b" | grep -q '^ *class ' \
+    && sec 'on post-fs' "$RC" | grep -qx '    start bootwatch' \
+    && echo "ok   bootwatch sobe no on post-fs" || falha "bootwatch nao sobe no on post-fs (disabled, sem class) em $RC"
 awk '/^on property:sys.boot_completed=1$/{s=1; next} /^(service|on) /{s=0} s{print}' "$RC" \
     | grep -qx "    write /sys/module/lt02_bootguard/parameters/armed 0" \
     && echo "ok   desarme do bootguard no boot_completed" || falha "sem o desarme do bootguard em $RC"
+# O init.pxa988.rc: nenhum exec do clear_recovery_mode (o do #8 travou e segurou o init), e o
+# servico clear_recovery na class core faz o trabalho.
+! grep -Eq '^[[:space:]]*exec[[:space:]].*clear_recovery_mode' "$INITRC" \
+    && awk '/^service clear_recovery /{print; s=1; next} /^(service|on) /{s=0} s' "$INITRC" \
+       | paste -sd' ' | tr -s ' ' | grep -q '^service clear_recovery /system/bin/clear_recovery_mode --arm-twrp /cache --watch class core' \
+    && echo "ok   clear_recovery sem exec, servico na class core" || falha "clear_recovery em $INITRC: exec ou servico errado"
 [ $falhas -eq 0 ] && echo PASSOU || { echo "FALHOU ($falhas)"; exit 1; }

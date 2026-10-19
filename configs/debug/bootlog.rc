@@ -6,14 +6,18 @@ service bootlog /system/bin/logcat -b all -v threadtime -f /cache/bootlog.txt -r
     group root log system readproc
     seclabel u:r:shell:s0
 
-# Boot que nao fecha volta sozinho pro TWRP (configs/debug/bootwatch.sh). Classe core,
-# que sobe no "on boot", antes do main e do late_start: nao depende do /data nem do vold.
+# Boot que nao fecha volta sozinho pro TWRP (configs/debug/bootwatch.sh). Sobe no on post-fs,
+# logo depois do mount_all do /system e do /cache: antes do on boot e de qualquer exec que
+# possa segurar o init (o #8 parou num exec do post-fs), e sem depender do /data.
 service bootwatch /system/bin/sh /system/etc/bootwatch.sh
-    class core
+    disabled
     user root
     group root system
     oneshot
     seclabel u:r:shell:s0
+
+on post-fs
+    start bootwatch
 
 # O kernel arma as marcas de recovery no boot (CONFIG_LT02_BOOTGUARD): ate aqui, um panic
 # cai no TWRP. Boot fechado, reboot e panic voltam a ser normais.
