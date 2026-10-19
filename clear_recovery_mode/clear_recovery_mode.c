@@ -41,10 +41,15 @@
 #define RECO 0x7265636fu /* "reco" */
 #define BOOTGUARD_DEFAULT "/sys/module/lt02_bootguard/parameters/armed"
 
+/* O cmd do ORS roda pelo shell (popen). No 10 a particao system traz a raiz: o binario fica em
+ * /system/system/bin com o TWRP montando a particao em /system, ou em /system_root/system/bin se
+ * ele reconhece o system-as-root; ate o 9, em /system/bin. Sem achar, falha com aviso no log. */
 static const char ors_script[] =
     "print lt02wifi: devolvendo o valid_boot\n"
     "mount system\n"
-    "cmd /system/bin/clear_recovery_mode\n"
+    "cmd for b in /system/bin /system/system/bin /system_root/system/bin; do "
+    "[ -x $b/clear_recovery_mode ] && exec $b/clear_recovery_mode; done; "
+    "echo lt02wifi: clear_recovery_mode nao achado; exit 1\n"
     "unmount system\n"
     "print lt02wifi: o erro a seguir e de proposito, deixa o TWRP aberto\n"
     "fica_no_twrp\n";

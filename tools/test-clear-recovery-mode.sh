@@ -82,12 +82,35 @@ if [ $rc -eq 0 ] && [ -f "$ors" ] && [ ! -e "$ors.tmp" ]; then
     antes=$(echo "$cmds" | head -n -1)
     ruins=$(for c in $antes; do case "$conhecidos" in *" $c "*) ;; *) echo "$c";; esac; done)
     case "$conhecidos" in *" $ultimo "*) desconhecido=nao;; *) desconhecido=sim;; esac
-    if [ -z "$ruins" ] && [ $desconhecido = sim ] && grep -qx 'cmd /system/bin/clear_recovery_mode' "$ors" \
-       && ! grep -q '^reboot' "$ors"; then
+    if [ -z "$ruins" ] && [ $desconhecido = sim ] && ! grep -q '^reboot' "$ors"; then
         ok "openrecoveryscript armado e para no TWRP"
     else
         falha "openrecoveryscript: desconhecidos antes do fim=[$ruins] ultimo=$ultimo"
     fi
+    # O cmd acha o binario nos tres layouts do TWRP (ate o 9; system com raiz do 10 montada em
+    # /system; system_root) e falha alto sem ele. Roda o comando com o / trocado por $T/raiz.
+    linha=$(sed -n 's/^cmd //p' "$ors")
+    acha=""
+    for lugar in system/bin system/system/bin system_root/system/bin nenhum; do
+        rm -rf "$T/raiz"; mkdir -p "$T/raiz"
+        if [ $lugar != nenhum ]; then
+            mkdir -p "$T/raiz/$lugar"
+            printf '#!/bin/sh\necho rodou %s\n' "$lugar" > "$T/raiz/$lugar/clear_recovery_mode"
+            chmod +x "$T/raiz/$lugar/clear_recovery_mode"
+        fi
+        # so o comeco de cada caminho (depois de espaco): /system/system/bin vira $T/raiz/system/system/bin
+        saida=$(sh -c "$(echo "$linha" | sed "s# /system# $T/raiz/system#g")" 2>&1); r=$?
+        case "$lugar:$r:$saida" in
+            nenhum:1:*"nao achado"*) acha="$acha ok-sem" ;;
+            nenhum:*) acha="$acha FALHA-sem($r)" ;;
+            *:0:"rodou $lugar") acha="$acha ok" ;;
+            *) acha="$acha FALHA-$lugar($r:$saida)" ;;
+        esac
+    done
+    case "$acha" in
+        *FALHA*) falha "cmd do openrecoveryscript:$acha" ;;
+        *) ok "cmd acha o clear_recovery_mode em /system/bin, /system/system/bin e /system_root/system/bin, e falha sem ele" ;;
+    esac
 else
     falha "--arm-twrp (rc=$rc)"
 fi
