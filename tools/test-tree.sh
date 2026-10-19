@@ -93,6 +93,16 @@ else
     falha "galcore: sem subsystem '${classe:-?}' com dirname /dev/graphics, ou sem a permissao, em $UEV"
 fi
 
+# 6e. gralloc no processo do SurfaceFlinger: o gralloc.mrvl (blob do 4.4) so aloca buffer de
+#     framebuffer no mesmo modulo em que o HWC abriu o fb (fb_device_open); no allocator a
+#     parte, o 8.1 recebia NO_RESOURCES sem nenhuma syscall (build #11). Allocator passthrough.
+if awk '/<name>android.hardware.graphics.allocator<\/name>/{s=1; next} s && /<transport/{print; exit}' "$DEV/manifest.xml" \
+       | grep -q '>passthrough<' && ! grep -q 'graphics.allocator@2.0-service' "$DEV/device.mk"; then
+    ok "allocator passthrough (gralloc junto do HWC)"
+else
+    falha "allocator: manifest sem passthrough ou device.mk com o allocator@2.0-service"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
