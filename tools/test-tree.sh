@@ -178,7 +178,7 @@ fi
 
 # 6k. Kernel: o kernel.mk da Lineage 17.1 roda o modules_install se o .config tiver "=m" e copia
 #     os .ko; =m sem nenhum .ko quebra o build ("cp: Need 2 arguments"; o CONFIG_SCSI_WAIT_SCAN
-#     invisivel fazia isso, kernel ef369bf0). Confere no .config do ultimo build.
+#     invisivel fazia isso, kernel fbe3cef1). Confere no .config do ultimo build.
 KC=$OUT/obj/KERNEL_OBJ/.config
 if [ -f "$KC" ]; then
     m=$(grep -c '=m$' "$KC"); ko=$(find "$OUT/obj/KERNEL_OBJ" -name '*.ko' | wc -l)
