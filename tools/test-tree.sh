@@ -136,13 +136,22 @@ if [ "$OUT/system/build.prop" -nt "$DEV/graphics/Android.bp" ]; then
     faltam_hal=""
     for f in vendor/lib/hw/android.hardware.graphics.allocator@2.0-impl-lt02wifi.so \
              vendor/lib/hw/android.hardware.graphics.mapper@2.0-impl-lt02wifi.so \
-             vendor/lib/libgralloc0keeper.so; do
+             vendor/lib/libgralloc0keeper.so vendor/lib/hw/sensors.lt02wifi.so; do
         [ -f "$OUT/system/$f" ] || faltam_hal="$faltam_hal $f"
     done
-    [ -z "$faltam_hal" ] && ok "HAL do gralloc0 no out/ do ultimo build" \
-        || falha "HAL do gralloc0 fora do out/ do ultimo build:$faltam_hal"
+    [ -z "$faltam_hal" ] && ok "HALs do device (gralloc0, sensores) no out/ do ultimo build" \
+        || falha "HALs do device fora do out/ do ultimo build:$faltam_hal"
 else
-    echo "pula  HAL do gralloc0 no out/: nenhum build depois do graphics/Android.bp"
+    echo "pula  HALs do device no out/: nenhum build depois do graphics/Android.bp"
+fi
+
+# 6h. Sensores: o wrapper 0.1 -> 1.3 passa no teste contra o blob falso, entra no device.mk e e
+#     o escolhido pelo ro.hardware.sensors (sem ele o hw_get_module acha o sensors.mrvl cru)
+if "$DEV/tools/test-sensors-lt02wifi.sh" >/dev/null 2>&1 && grep -q '^ *sensors\.lt02wifi \\' "$DEV/device.mk" \
+       && grep -qx 'ro.hardware.sensors=lt02wifi' "$DEV/system.prop"; then
+    ok "sensors.lt02wifi (teste, device.mk, ro.hardware.sensors)"
+else
+    falha "sensors.lt02wifi: rode tools/test-sensors-lt02wifi.sh e confira device.mk e system.prop"
 fi
 
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)

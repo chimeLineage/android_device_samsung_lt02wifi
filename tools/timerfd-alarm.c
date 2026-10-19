@@ -4,6 +4,9 @@
  * alarm timers", build #12b). Sem o backport de 6cffe00f/11ffa9d6 no kernel 3.4, o
  * timerfd_create da EINVAL. Confere create, settime relativo e absoluto, gettime antes de
  * disparar, ticks acumulados no read (forward + restart) e o intervalo seguindo depois do read.
+ * Antes, cria os seis timerfds que o AlarmManagerService cria no boot
+ * (com_android_server_AlarmManagerService.cpp, android_alarm_to_clockid e o CLOCK_REALTIME com
+ * TFD_TIMER_CANCEL_ON_SET); o CLOCK_BOOTTIME pede o 4a2378a9 (build #14, 19/10).
  * Saida: uma linha ok/FALHA por caso e PASSOU no fim; codigo 1 se falhou.
  */
 #include <errno.h>
@@ -80,7 +83,38 @@ static void caso(clockid_t alarme, clockid_t base, int absoluto, const char *nom
            (unsigned long long)mais);
 }
 
+/* O que o AlarmManagerService do 8.1 faz no init: um timerfd por relogio e o settime do
+ * CLOCK_REALTIME com TFD_TIMER_CANCEL_ON_SET (detecta mudanca de hora) */
+static void alarm_manager(void) {
+    static const struct { clockid_t id; const char *nome; } relogios[] = {
+        {CLOCK_REALTIME_ALARM, "REALTIME_ALARM"}, {CLOCK_REALTIME, "REALTIME"},
+        {CLOCK_BOOTTIME_ALARM, "BOOTTIME_ALARM"}, {CLOCK_BOOTTIME, "BOOTTIME"},
+        {CLOCK_MONOTONIC, "MONOTONIC"},
+    };
+    char erros[256] = "";
+    for (unsigned i = 0; i < sizeof(relogios) / sizeof(relogios[0]); i++) {
+        int fd = timerfd_create(relogios[i].id, 0);
+        if (fd < 0) {
+            snprintf(erros + strlen(erros), sizeof(erros) - strlen(erros), " %s: %s;",
+                     relogios[i].nome, strerror(errno));
+            continue;
+        }
+        close(fd);
+    }
+    int fd = timerfd_create(CLOCK_REALTIME, 0);
+    struct itimerspec longe = {{0, 0}, {0x7fffffff, 0}};
+    if (fd < 0 || timerfd_settime(fd, TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET, &longe, NULL) < 0)
+        snprintf(erros + strlen(erros), sizeof(erros) - strlen(erros), " CANCEL_ON_SET: %s;",
+                 strerror(errno));
+    if (fd >= 0) close(fd);
+    if (erros[0])
+        falha("os timerfds do AlarmManagerService", "%s", erros);
+    else
+        printf("ok    os timerfds do AlarmManagerService (5 relogios e o CANCEL_ON_SET)\n");
+}
+
 int main(void) {
+    alarm_manager();
     caso(CLOCK_BOOTTIME_ALARM, CLOCK_BOOTTIME, 0, "BOOTTIME_ALARM relativo");
     caso(CLOCK_BOOTTIME_ALARM, CLOCK_BOOTTIME, 1, "BOOTTIME_ALARM absoluto");
     caso(CLOCK_REALTIME_ALARM, CLOCK_REALTIME, 0, "REALTIME_ALARM relativo");

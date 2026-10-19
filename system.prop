@@ -22,3 +22,8 @@ ro.zygote.disable_gl_preload=1
 # em /data/misc/logd/logcat, que o TWRP le mesmo quando o adb do sistema nao sobe.
 persist.logd.logpersistd=logcatd
 persist.logd.logpersistd.size=256
+
+# Sensores: o HAL do KitKat (sensors.mrvl, 0.1) entra pelo sensors.lt02wifi (sensors/), que se
+# apresenta como 1.3 pro android.hardware.sensors@1.0-impl. hw_get_module olha esta antes do
+# ro.board.platform, que acharia o blob cru e o 1.0-impl aborta (build #14).
+ro.hardware.sensors=lt02wifi

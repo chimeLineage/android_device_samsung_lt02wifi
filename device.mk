@@ -45,6 +45,7 @@ PRODUCT_PACKAGES += \
     android.hardware.power@1.0-impl \
     android.hardware.renderscript@1.0-impl \
     android.hardware.sensors@1.0-impl \
+    sensors.lt02wifi \
     android.hardware.usb@1.0-service \
     android.hardware.wifi@1.0-service \
     wificond
