@@ -176,6 +176,18 @@ else
     falha "composer: manifest sem passthrough, sem o composer@2.1-impl ou com o composer@2.1-service"
 fi
 
+# 6k. Kernel: o kernel.mk da Lineage 17.1 roda o modules_install se o .config tiver "=m" e copia
+#     os .ko; =m sem nenhum .ko quebra o build ("cp: Need 2 arguments"; o CONFIG_SCSI_WAIT_SCAN
+#     invisivel fazia isso, kernel ef369bf0). Confere no .config do ultimo build.
+KC=$OUT/obj/KERNEL_OBJ/.config
+if [ -f "$KC" ]; then
+    m=$(grep -c '=m$' "$KC"); ko=$(find "$OUT/obj/KERNEL_OBJ" -name '*.ko' | wc -l)
+    [ "$m" = 0 ] || [ "$ko" -gt 0 ] && ok "kernel: $m simbolo(s) =m, $ko .ko" \
+        || falha "kernel: $m simbolo(s) =m no .config e nenhum .ko ($(grep '=m$' "$KC" | head -3 | tr '\n' ' '))"
+else
+    echo "pula  kernel =m: sem .config em $KC"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
