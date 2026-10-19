@@ -3,11 +3,15 @@
 # do fonte de verdade, compila no host com AddressSanitizer e da as strings que o adbd do 8.1
 # escreve no ep0 ("ADB Interface", en-US). A versao do lt02 liberava a tabela logo depois de
 # montar (kfree(d)) e o bind do USB caia no stringtabs[0] (build #9, 19/10: panic com 18,85 s).
-# Confere tambem o if (lang) do functionfs_bind (stringtabs NULL quando nao ha strings).
-# uso: tools/test-ffs-strings.sh [f_fs.c]   (padrao: o do kernel da arvore)
+# Confere tambem o if (lang) do functionfs_bind (stringtabs NULL quando nao ha strings) e, no
+# android.c, que o enable_store chama os hooks enable/disable das funcoes como o AOSP android-3.4:
+# sem eles o ffs nao segura o gadget ate o adbd abrir, e "adb" antes do adbd faz o bind com
+# ffs_data NULL (panic em ffs_function_bind_config, build #15, 19/10).
+# uso: tools/test-ffs-strings.sh [f_fs.c [android.c]]   (padrao: os do kernel da arvore)
 DEV=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=$(cd "$DEV/../../.." && pwd)
 FFS=${1:-$ROOT/kernel/samsung/lt02/drivers/usb/gadget/f_fs.c}
+AND=${2:-$(dirname "$FFS")/android.c}
 mkdir -p "$ROOT/out" && T=$(mktemp -d "$ROOT/out/lt02wifi-tests.XXXXXX") || exit 1
 trap 'rm -rf "$T"' EXIT
 falhas=0
@@ -73,5 +77,12 @@ fi
 awk '/^static int functionfs_bind\(/{s=1} s{print} s && /^}$/{exit}' "$FFS" | tr -d '\t' | paste -sd' ' \
     | grep -q 'lang = ffs->stringtabs; if (lang) { for (; \*lang; ++lang)' \
     && ok "functionfs_bind confere stringtabs NULL" || falha "functionfs_bind sem o if (lang) em volta do laco"
+
+# android.c: enable_store chama f->enable antes do android_enable e f->disable depois do android_disable
+corpo=$(awk '/^static ssize_t enable_store\(/{s=1} s{print} s && /^}$/{exit}' "$AND" | tr -d '\t' | paste -sd' ')
+echo "$corpo" | grep -q 'f->enable(f); } android_enable(dev);' \
+    && echo "$corpo" | grep -q 'android_disable(dev); list_for_each_entry(f, &dev->enabled_functions, enabled_list) { if (f->disable) f->disable(f);' \
+    && ok "enable_store chama os hooks enable/disable (ffs segura o gadget ate o adbd)" \
+    || falha "enable_store sem os hooks f->enable/f->disable em volta do android_enable/disable"
 
 [ $falhas -eq 0 ] && echo PASSOU || { echo "$falhas falha(s)"; exit 1; }

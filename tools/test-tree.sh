@@ -74,11 +74,12 @@ else
     falha "bootwatch.sh (rode tools/test-bootwatch.sh)"
 fi
 
-# 6c. f_fs.c do kernel: as strings do adbd sem use-after-free (o panic do build #9)
+# 6c. FunctionFS do kernel: as strings do adbd sem use-after-free (o panic do build #9) e os
+#     hooks enable/disable no enable_store do android.c (o panic do build #15)
 if "$DEV/tools/test-ffs-strings.sh" >/dev/null 2>&1; then
-    ok "f_fs strings do adbd"
+    ok "FunctionFS do kernel (strings do adbd, hooks do enable_store)"
 else
-    falha "f_fs strings do adbd (rode tools/test-ffs-strings.sh)"
+    falha "FunctionFS do kernel (rode tools/test-ffs-strings.sh)"
 fi
 
 # 6d. GPU: a classe que o galcore registra no kernel tem o subsystem no ueventd.pxa988.rc que
