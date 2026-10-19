@@ -12,7 +12,12 @@ PRODUCT_CHARACTERISTICS := tablet
 PRODUCT_AAPT_CONFIG := normal large mdpi hdpi
 PRODUCT_AAPT_PREF_CONFIG := mdpi
 
-# Ramdisk
+# Ramdisk do primeiro estagio: so o fstab, pra o init montar o /system (first_stage_mount) e fazer
+# pivot pra ele; sem isto o init executa um /system/bin/init que nao existe (17.1 #5, 19/10)
+PRODUCT_COPY_FILES += \
+    $(LOCAL_PATH)/rootdir/fstab.pxa988:$(TARGET_COPY_OUT_RAMDISK)/fstab.pxa988
+
+# Raiz (no 10 vai dentro do system.img)
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/fstab.pxa988:root/fstab.pxa988 \
     $(LOCAL_PATH)/rootdir/init.pxa988.rc:root/init.pxa988.rc \

@@ -1,6 +1,9 @@
 # fstab do SM-T210 (lt02wifi). Partições pelo /dev/block/platform/sdhci-pxav3.2/by-name do stock.
+# No 10 o init da ramdisk (primeiro estagio) monta o /system pela entrada com first_stage_mount e faz
+# pivot pra ele (o system.img traz a raiz); por isso este arquivo vai tambem na ramdisk. O mount_all
+# do segundo estagio pula essa entrada.
 # <src>                                              <mnt_point>  <type>  <mnt_flags and options>                                          <fs_mgr_flags>
-/dev/block/platform/sdhci-pxav3.2/by-name/SYSTEM     /system      ext4    ro,noatime                                                       wait
+/dev/block/platform/sdhci-pxav3.2/by-name/SYSTEM     /system      ext4    ro,noatime                                                       wait,first_stage_mount
 /dev/block/platform/sdhci-pxav3.2/by-name/CACHE      /cache       ext4    noatime,nosuid,nodev,journal_async_commit,errors=panic          wait,check
 /dev/block/platform/sdhci-pxav3.2/by-name/USER       /data        ext4    noatime,nosuid,nodev,discard,noauto_da_alloc,errors=panic       wait,check,encryptable=footer,length=-16384
 /dev/block/platform/sdhci-pxav3.2/by-name/EFS        /efs         ext4    noatime,nosuid,nodev,journal_async_commit,errors=panic          wait,check

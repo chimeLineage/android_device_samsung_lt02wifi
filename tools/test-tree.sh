@@ -238,6 +238,58 @@ else
     echo "pula  host_init_verifier: sem $HIV ou $PW"
 fi
 
+# 6n. Primeiro estagio do 10: o init da ramdisk so monta o /system (e faz pivot) se achar o
+#     fstab.<androidboot.hardware> na ramdisk com first_stage_mount na entrada do /system; sem isso
+#     ele executa um /system/bin/init que nao existe e o boot morre antes do USB (17.1 #5, 19/10).
+#     Confere device.mk, fstab, cmdline (boot_devices) e, se o boot.img for mais novo que o fstab,
+#     a ramdisk que vai de fato pro aparelho.
+if python3 -I - "$DEV" "$OUT/boot.img" <<'PY'
+import gzip, io, os, re, struct, sys
+dev, boot = sys.argv[1], sys.argv[2]
+mk = open(dev + '/device.mk').read().replace('\\\n', ' ')
+board = open(dev + '/BoardConfig.mk').read()
+erros = []
+cmd = re.search(r'^BOARD_KERNEL_CMDLINE := (.*)$', board, re.M).group(1)
+hw = re.search(r'androidboot\.hardware=(\S+)', cmd).group(1)
+fstab = dev + '/rootdir/fstab.' + hw
+if not re.search(r'rootdir/fstab\.%s:\$\(TARGET_COPY_OUT_RAMDISK\)/fstab\.%s' % (hw, hw), mk):
+    erros.append('device.mk nao copia o fstab.%s pra ramdisk' % hw)
+sysent = [l.split() for l in open(fstab) if not l.startswith('#') and len(l.split()) >= 5 and l.split()[1] == '/system']
+if not sysent or 'first_stage_mount' not in sysent[0][4].split(','):
+    erros.append('entrada do /system sem first_stage_mount')
+else:
+    m = re.match(r'/dev/block/platform/([^/]+)/by-name/', sysent[0][0])
+    bd = re.search(r'androidboot\.boot_devices=(\S+)', cmd)
+    if m and (not bd or m.group(1) not in bd.group(1).split(',')):
+        erros.append('cmdline sem androidboot.boot_devices=%s' % m.group(1))
+if os.path.exists(boot) and os.path.getmtime(boot) > os.path.getmtime(fstab):
+    img = open(boot, 'rb').read()
+    ks, ka, rs, ra, ss, sa, tags, ps = struct.unpack('<8I', img[8:40])
+    off = ps + (ks + ps - 1) // ps * ps
+    cpio = gzip.decompress(img[off:off + rs])
+    nomes, i = {}, 0
+    while i < len(cpio):
+        h = cpio[i:i + 110]
+        tam, nl = int(h[54:62], 16), int(h[94:102], 16)
+        nome = cpio[i + 110:i + 110 + nl - 1].decode()
+        d = (i + 110 + nl + 3) & ~3
+        nomes[nome] = cpio[d:d + tam]
+        i = (d + tam + 3) & ~3
+        if nome == 'TRAILER!!!': break
+    dado = nomes.get('fstab.' + hw)
+    if dado is None: erros.append('ramdisk do boot.img sem fstab.' + hw)
+    elif b'first_stage_mount' not in dado: erros.append('fstab da ramdisk sem first_stage_mount')
+    if 'init' not in nomes: erros.append('ramdisk do boot.img sem init')
+else:
+    print('(boot.img ausente ou mais velho que o fstab: so as regras)', end=' ')
+print('; '.join(erros)); sys.exit(1 if erros else 0)
+PY
+then
+    ok "primeiro estagio: fstab com first_stage_mount na ramdisk"
+else
+    falha "primeiro estagio do 10 (veja a linha acima)"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then

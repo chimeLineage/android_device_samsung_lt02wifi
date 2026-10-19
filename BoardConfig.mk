@@ -28,7 +28,8 @@ BOARD_KERNEL_IMAGE_NAME := zImage
 BOARD_KERNEL_BASE := 0x10000000
 BOARD_KERNEL_PAGESIZE := 2048
 BOARD_MKBOOTIMG_ARGS := --ramdisk_offset 0x01000000
-BOARD_KERNEL_CMDLINE := androidboot.hardware=pxa988 androidboot.selinux=permissive
+# boot_devices: o init do primeiro estagio cria os links by-name do /system sem o ueventd
+BOARD_KERNEL_CMDLINE := androidboot.hardware=pxa988 androidboot.selinux=permissive androidboot.boot_devices=sdhci-pxav3.2
 
 # Partições (tamanhos do /proc/partitions do stock T210XXBNI1)
 BOARD_BOOTIMAGE_PARTITION_SIZE := 12582912
