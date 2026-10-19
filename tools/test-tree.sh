@@ -74,6 +74,13 @@ else
     falha "bootwatch.sh (rode tools/test-bootwatch.sh)"
 fi
 
+# 6c. f_fs.c do kernel: as strings do adbd sem use-after-free (o panic do build #9)
+if "$DEV/tools/test-ffs-strings.sh" >/dev/null 2>&1; then
+    ok "f_fs strings do adbd"
+else
+    falha "f_fs strings do adbd (rode tools/test-ffs-strings.sh)"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
