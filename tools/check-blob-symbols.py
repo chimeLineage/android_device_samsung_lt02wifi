@@ -6,11 +6,15 @@ em tempo de execução (dlopen falha ou o processo cai), então isto adianta a l
 
 uso: check-blob-symbols.py <out/target/product/lt02wifi/system>
 """
-import os, re, subprocess, sys
+import glob, os, re, subprocess, sys
 
 system = sys.argv[1]
 env = {**os.environ, 'LC_ALL': 'C'}
 libdirs = [os.path.join(system, d) for d in ('lib', 'vendor/lib', 'lib/egl', 'lib/hw', 'vendor/lib/hw')]
+# No 10 a bionic e outras libs moram nos APEX (achatados em system/apex): system/lib/libc.so e um
+# link absoluto pro /apex, que nao existe no host, e a busca segue pra estes
+libdirs += sorted(glob.glob(os.path.join(system, 'apex', '*', 'lib'))) + \
+    sorted(glob.glob(os.path.join(system, 'apex', '*', 'lib', 'bionic')))
 vendor = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..',
                       'vendor', 'samsung', 'lt02wifi', 'proprietary')
 
