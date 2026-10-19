@@ -1,3 +1,11 @@
+# O galcore registra a classe graphics_class (gc_hal_kernel_driver.c, class_create). O ueventd
+# do N comparava so os 8 primeiros caracteres do subsystem com "graphics" e punha o no em
+# /dev/graphics; o do O compara o nome inteiro (subsystem graphics no ueventd.rc), e o no
+# caia em /dev/galcore como root 0600: o SurfaceFlinger nao abria a GPU e abortava (#10).
+subsystem graphics_class
+    devname uevent_devpath
+    dirname /dev/graphics
+
 /dev/snd/* 0660 system audio
 /dev/citty* 0660 radio system
 /dev/ccichar 0640 radio radio

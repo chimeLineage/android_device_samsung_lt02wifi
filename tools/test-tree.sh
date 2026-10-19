@@ -81,6 +81,18 @@ else
     falha "f_fs strings do adbd (rode tools/test-ffs-strings.sh)"
 fi
 
+# 6d. GPU: a classe que o galcore registra no kernel tem o subsystem no ueventd.pxa988.rc que
+#     poe o no em /dev/graphics, onde vale a permissao (o #10 abortava o SurfaceFlinger)
+GC="$ROOT/kernel/samsung/lt02/drivers/marvell/graphics/galcore_4x/hal/os/linux/kernel/gc_hal_kernel_driver.c"
+classe=$(sed -n 's/.*class_create(THIS_MODULE, "\([^"]*\)").*/\1/p' "$GC" | head -1)
+UEV="$DEV/rootdir/ueventd.pxa988.rc"
+if [ -n "$classe" ] && awk -v c="subsystem $classe" '$0==c{s=1; next} /^[^ ]/{s=0} s' "$UEV" | grep -qx '    dirname /dev/graphics' \
+   && grep -q '^/dev/graphics/galcore 0666 ' "$UEV"; then
+    ok "galcore em /dev/graphics (subsystem $classe)"
+else
+    falha "galcore: sem subsystem '${classe:-?}' com dirname /dev/graphics, ou sem a permissao, em $UEV"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
