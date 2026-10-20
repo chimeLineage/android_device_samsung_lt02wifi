@@ -99,8 +99,11 @@ on boot
     setprop ro.bt.bdaddr_path "/efs/bluetooth/bt_addr"
     setprop wifi.interface wlan0
     setprop wifi.direct.interface p2p0
-    # A HAL do Wi-Fi, no system_server, liga o SD8787 pelo rfkill (WIFI_DRIVER_STATE_CTRL_PARAM)
-    chown system system /sys/class/rfkill/rfkill0/state
+    # A HAL do Wi-Fi liga o SD8787 pelo rfkill (WIFI_DRIVER_STATE_CTRL_PARAM). No 8.1 ela rodava no
+    # system_server; no 10 e o servico vendor.wifi_hal_legacy, user wifi, e com o grupo system ela
+    # nao abria o arquivo ("Failed to open driver state control param: Permission denied", 17.1 #11).
+    # test-tree.sh 6x.
+    chown system wifi /sys/class/rfkill/rfkill0/state
     chmod 0660 /sys/class/rfkill/rfkill0/state
 
 # MAC do Wi-Fi a partir do /efs (blob do stock)

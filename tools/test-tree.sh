@@ -451,6 +451,42 @@ else
     falha "memfd_create fora da 385 (veja a linha acima)"
 fi
 
+# 6x. A HAL do Wi-Fi escreve no WIFI_DRIVER_STATE_CTRL_PARAM: no 10 ela roda como o user/groups do
+#     android.hardware.wifi@1.0-service.rc, entao o ultimo chown/chmod desse arquivo nos .rc do device
+#     tem que dar escrita a um deles ("Failed to open driver state control param: Permission
+#     denied", 17.1 #11, com chown system system).
+if python3 -I - "$DEV" "$ROOT" <<'PY'
+import glob, re, sys
+dev, root = sys.argv[1:]
+m = re.search(r'^WIFI_DRIVER_STATE_CTRL_PARAM\s*:=\s*"?([^"\s]+)', open(dev + '/BoardConfig.mk').read(), re.M)
+if not m:
+    print('sem WIFI_DRIVER_STATE_CTRL_PARAM (nada a conferir)'); sys.exit(0)
+alvo = m.group(1)
+hal = sorted(glob.glob(root + '/hardware/interfaces/wifi/*/default/android.hardware.wifi@1.0-service.rc'))[-1]
+txt = open(hal).read()
+user = re.search(r'^\s*user\s+(\S+)', txt, re.M).group(1)
+grupos = set(re.search(r'^\s*group\s+(.*)$', txt, re.M).group(1).split())
+dono = grupo = modo = None
+for rc in sorted(glob.glob(dev + '/rootdir/*.rc')):
+    for l in open(rc):
+        c = l.split()
+        if len(c) == 4 and c[0] == 'chown' and c[3] == alvo:
+            dono, grupo = c[1], c[2]
+        elif len(c) == 3 and c[0] == 'chmod' and c[2] == alvo:
+            modo = int(c[1], 8)
+erro = None
+if dono is None or modo is None:
+    erro = 'sem chown/chmod de %s nos .rc do device' % alvo
+elif not ((dono == user and modo & 0o200) or (grupo in grupos | {user} and modo & 0o020) or modo & 0o002):
+    erro = '%s fica %s:%s %o e a HAL roda como %s (%s)' % (alvo, dono, grupo, modo, user, ' '.join(sorted(grupos)))
+print(erro or ''); sys.exit(1 if erro else 0)
+PY
+then
+    ok "a HAL do Wi-Fi escreve no controle de energia do chip"
+else
+    falha "a HAL do Wi-Fi nao escreve no controle de energia do chip (veja a linha acima)"
+fi
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic
