@@ -54,7 +54,6 @@ PRODUCT_PACKAGES += \
     android.hardware.sensors@1.0-impl \
     sensors.lt02wifi \
     android.hardware.usb@1.0-service \
-    android.hardware.wifi@1.0-service \
     wificond
 
 # Áudio (HAL primário é blob; a2dp, usb e r_submix do AOSP)

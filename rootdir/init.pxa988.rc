@@ -105,6 +105,11 @@ on boot
     # test-tree.sh 6x.
     chown system wifi /sys/class/rfkill/rfkill0/state
     chmod 0660 /sys/class/rfkill/rfkill0/state
+    # Sem HAL de Wi-Fi (o libwifi-hal-fallback so devolve NOT_SUPPORTED e a HAL do 10 nao sobe com
+    # ele; sem IWifi no manifest o framework usa o wlan0 direto pelo wificond, WifiNative.java), ninguem
+    # liga o SD8787: o chip so cria o wlan0 depois do rfkill. Liga aqui, antes do system_server.
+    # test-tree.sh 6y.
+    write /sys/class/rfkill/rfkill0/state 1
 
 # MAC do Wi-Fi a partir do /efs (blob do stock)
 service macloader /system/bin/macloader

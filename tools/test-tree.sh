@@ -455,7 +455,9 @@ fi
 #     android.hardware.wifi@1.0-service.rc, entao o ultimo chown/chmod desse arquivo nos .rc do device
 #     tem que dar escrita a um deles ("Failed to open driver state control param: Permission
 #     denied", 17.1 #11, com chown system system).
-if python3 -I - "$DEV" "$ROOT" <<'PY'
+if ! grep -q '<name>android.hardware.wifi</name>' "$DEV/manifest.xml"; then
+    echo "pula  HAL do Wi-Fi no rfkill: sem IWifi no manifest (6y)"
+elif python3 -I - "$DEV" "$ROOT" <<'PY'
 import glob, re, sys
 dev, root = sys.argv[1:]
 m = re.search(r'^WIFI_DRIVER_STATE_CTRL_PARAM\s*:=\s*"?([^"\s]+)', open(dev + '/BoardConfig.mk').read(), re.M)
@@ -485,6 +487,28 @@ then
     ok "a HAL do Wi-Fi escreve no controle de energia do chip"
 else
     falha "a HAL do Wi-Fi nao escreve no controle de energia do chip (veja a linha acima)"
+fi
+
+# 6y. HAL do Wi-Fi so com uma lib de verdade: com BOARD_WLAN_DEVICE sem LIB_WIFI_HAL no libwifi_hal
+#     (o mrvl la esta comentado) entra o libwifi-hal-fallback, que so devolve NOT_SUPPORTED, e a HAL do
+#     10 nao sobe ("Failed to initialize legacy HAL", 17.1 #11). Entao: nada de IWifi no manifest nem
+#     do android.hardware.wifi@1.0-service no build/out, e o init liga o chip pelo
+#     WIFI_DRIVER_STATE_CTRL_PARAM (sem a HAL ninguem cria o wlan0).
+wd=$(sed -n 's/^BOARD_WLAN_DEVICE := //p' "$DEV/BoardConfig.mk")
+whal=$ROOT/frameworks/opt/net/wifi/libwifi_hal/Android.mk
+if awk -v d="$wd" '$0 ~ "BOARD_WLAN_DEVICE\\), *"d"\\)" {s=1; next} s && /LIB_WIFI_HAL :=/ {if ($1 !~ /^#/) ok=1; exit} s && /^else|^endif/ {exit} END {exit !ok}' "$whal"; then
+    echo "pula  sem HAL do Wi-Fi: $wd tem LIB_WIFI_HAL de verdade"
+else
+    wy=""
+    grep -q '<name>android.hardware.wifi</name>' "$DEV/manifest.xml" && wy="$wy manifest:IWifi"
+    grep -q 'android.hardware.wifi@1.0-service' "$DEV/device.mk" && wy="$wy device.mk"
+    for f in "$OUT"/system/vendor/bin/hw/android.hardware.wifi@1.0-service "$OUT"/system/vendor/etc/init/android.hardware.wifi@1.0-service.rc; do
+        [ -e "$f" ] && wy="$wy out:${f#$OUT/}"
+    done
+    ctrl=$(sed -n 's/^WIFI_DRIVER_STATE_CTRL_PARAM := "\{0,1\}\([^" ]*\).*/\1/p' "$DEV/BoardConfig.mk")
+    [ -n "$ctrl" ] && ! grep -qE "^[[:space:]]*write $ctrl 1$" "$DEV"/rootdir/*.rc && wy="$wy init:sem write $ctrl 1"
+    [ -z "$wy" ] && ok "sem HAL do Wi-Fi (fallback): framework direto no wlan0, chip ligado no boot" \
+        || falha "HAL do Wi-Fi com a lib fallback:$wy"
 fi
 
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
