@@ -124,3 +124,4 @@ PRODUCT_PACKAGES += \
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/debug/adb-root.rc:system/etc/init/adb-root.rc
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/debug/bootlog.rc:system/etc/init/bootlog.rc
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/debug/bootwatch.sh:system/etc/bootwatch.sh
+PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/wifimac.sh:system/etc/wifimac.sh

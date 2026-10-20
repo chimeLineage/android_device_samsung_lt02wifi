@@ -114,6 +114,17 @@ on boot
     # liga o SD8787: o chip so cria o wlan0 depois do rfkill. Liga aqui, antes do system_server.
     # test-tree.sh 6y.
     write /sys/class/rfkill/rfkill0/state 1
+    start wifimac
+
+# MAC do Wi-Fi no wlan0 a partir do /efs/wifi/.mac.info: o chip sobe com o padrao da Marvell, porque o
+# MarvellWirelessDaemon nao passa mais o init_cfg ao driver embutido. Espera o wlan0 do rfkill acima e
+# aplica antes do system_server (configs/wifimac.sh, tools/test-wifimac.sh, test-tree.sh 6ab).
+service wifimac /system/bin/sh /system/etc/wifimac.sh
+    disabled
+    user root
+    group root system wifi
+    oneshot
+    seclabel u:r:shell:s0
 
 # MAC do Wi-Fi a partir do /efs (blob do stock)
 service macloader /system/bin/macloader

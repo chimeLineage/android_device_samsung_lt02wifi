@@ -537,6 +537,17 @@ else
     falha "nl80211_send_iface sem NL80211_ATTR_MAC: o wificond do 10 nao acha o wlan0"
 fi
 
+# 6ab. MAC do Wi-Fi do /efs: o wifimac.sh passa no teste de host, vai pro system/etc e o init o
+#      chama logo depois de ligar o rfkill (sem ele o wlan0 fica com o 00:50:43:02:fe:01 da Marvell).
+if bash "$DEV/tools/test-wifimac.sh" > /dev/null 2>&1 \
+    && grep -q 'configs/wifimac.sh:system/etc/wifimac.sh' "$DEV/device.mk" \
+    && grep -qE '^service wifimac /system/bin/sh /system/etc/wifimac.sh$' "$DEV/rootdir/init.pxa988.rc" \
+    && awk '/write \/sys\/class\/rfkill\/rfkill0\/state 1/{w=NR} /^[[:space:]]*start wifimac$/{s=NR} END{exit !(w && s == w + 1)}' "$DEV/rootdir/init.pxa988.rc"; then
+    ok "MAC do Wi-Fi do /efs (wifimac logo depois do rfkill)"
+else
+    falha "wifimac: teste de host, copia no device.mk ou start logo depois do rfkill"
+fi
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic
