@@ -559,6 +559,19 @@ done
 [ -z "$fora" ] && ok "patches aplicados na arvore" \
     || falha "patches fora da arvore (rode patches/aplicar.sh):$fora"
 
+# 6ad. Tela girada pela propriedade que o SF do 10 le: o painel e 1024x600 deitado e o touch em pe;
+#      o ro.sf.hwrotation do stock nao gira mais nada (17.1 #12: imagem deitada, toque em pe). Confere
+#      tambem que o valor existe no sysprop do SurfaceFlinger desta arvore.
+SFPROP=$ROOT/frameworks/native/services/surfaceflinger/sysprop/SurfaceFlingerProperties.sysprop
+if grep -qx 'ro.surface_flinger.primary_display_orientation=ORIENTATION_270' "$DEV/system.prop" \
+    && ! grep -q '^ro\.sf\.hwrotation=' "$DEV/system.prop" \
+    && grep -q 'prop_name: "ro.surface_flinger.primary_display_orientation"' "$SFPROP" \
+    && grep -q 'ORIENTATION_270' "$SFPROP"; then
+    ok "tela girada pelo ro.surface_flinger.primary_display_orientation"
+else
+    falha "rotacao: system.prop sem ORIENTATION_270, com o ro.sf.hwrotation morto, ou o sysprop mudou"
+fi
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic

@@ -1,7 +1,10 @@
 # Valores do build.prop do stock T210XXBNI1
 ro.carrier=wifi-only
 ro.sf.lcd_density=160
-ro.sf.hwrotation=270
+# O painel e 1024x600 deitado e o touch reporta em pe (599x1023). O stock girava com
+# ro.sf.hwrotation=270, que o SurfaceFlinger do 10 nao le mais (SurfaceFlingerProperties.sysprop):
+# com ele a imagem saia deitada e o toque em pe (17.1 #12). test-tree.sh 6ad.
+ro.surface_flinger.primary_display_orientation=ORIENTATION_270
 ro.opengles.version=131072
 wifi.interface=wlan0
 wifi.supplicant_scan_interval=15
