@@ -88,6 +88,17 @@
             <instance>default</instance>
         </interface>
     </hal>
+    <!-- HAL de energia do device (power/): empurrao no toque e na abertura de app, como o
+         powerpolicy do stock. Processo proprio (hwbinder), sem o power.mrvl (test-tree 6v, 6ah) -->
+    <hal format="hidl">
+        <name>android.hardware.power</name>
+        <transport>hwbinder</transport>
+        <version>1.1</version>
+        <interface>
+            <name>IPower</name>
+            <instance>default</instance>
+        </interface>
+    </hal>
     <hal format="hidl">
         <name>android.hardware.renderscript</name>
         <transport arch="32">passthrough</transport>

@@ -1,0 +1,8 @@
+# HAL de energia do lt02wifi (power/Power.cpp). Usuario system: o init.pxa988.rc da o chown system
+# em cada no do powerboost.conf. O device nao tem sepolicy proprio (SELinux permissivo no cmdline):
+# o seclabel poe o servico no dominio do HAL de energia padrao da plataforma.
+service vendor.power-hal-1-1 /vendor/bin/hw/android.hardware.power@1.1-service.lt02wifi
+    class hal
+    user system
+    group system
+    seclabel u:r:hal_power_default:s0

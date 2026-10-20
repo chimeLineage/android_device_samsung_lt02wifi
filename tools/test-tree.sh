@@ -603,6 +603,19 @@ fi
 bash "$DEV/tools/test-medir-quadros.sh" > /dev/null 2>&1 && ok "medir_quadros.py" \
     || falha "medir_quadros.py (rode tools/test-medir-quadros.sh)"
 
+# 6ah. HAL de energia do device (power/): o nucleo passa no teste de host (que tambem valida o
+#      powerboost.conf e o chown system de cada no), o manifest declara a 1.1 em hwbinder e o device.mk
+#      leva o servico e a politica. Sem ele a CPU, a GPU e a DDR nao sobem no toque como no stock.
+pe=""
+bash "$DEV/tools/test-power-lt02wifi.sh" > /dev/null 2>&1 || pe="$pe teste-de-host"
+awk '/<name>android.hardware.power<\/name>/{s=1; next} s && /<transport/{t=$0} s && /<version>/{v=$0; exit} END{exit !(t ~ /hwbinder/ && v ~ /1\.1/)}' \
+    "$DEV/manifest.xml" || pe="$pe manifest"
+for p in android.hardware.power@1.1-service.lt02wifi powerboost.conf.lt02wifi; do
+    grep -q "^[[:space:]]*$p \\\\\$" "$DEV/device.mk" || pe="$pe device.mk:$p"
+done
+[ -z "$pe" ] && ok "HAL de energia do device (empurrao no toque e na abertura)" \
+    || falha "HAL de energia:$pe (rode tools/test-power-lt02wifi.sh)"
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic

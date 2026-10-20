@@ -50,6 +50,8 @@ PRODUCT_PACKAGES += \
     android.hardware.graphics.mapper@2.0-impl-lt02wifi \
     android.hardware.keymaster@3.0-impl \
     android.hardware.light@2.0-impl \
+    android.hardware.power@1.1-service.lt02wifi \
+    powerboost.conf.lt02wifi \
     android.hardware.renderscript@1.0-impl \
     android.hardware.sensors@1.0-impl \
     sensors.lt02wifi \
