@@ -412,6 +412,45 @@ else
     falha "ponto de montagem do fstab fora da raiz (veja a linha acima)"
 fi
 
+# 6v. Sem HAL de energia em passthrough: o Power::~Power() do power@1.0-impl da delete no
+#     power_module_t, que e estatico no blob, e no 10 o system_server solta o IPower no
+#     BatteryStatsService (fillRailDataStats): SIGSEGV em je_free a cada boot (17.1 #10). Confere o
+#     manifest, o device.mk, o proprietary-files.txt e o out (o build nao apaga dali o que saiu).
+pw=""
+awk '/<name>android.hardware.power<\/name>/{s=1; next} s && /<transport/{print; exit}' "$DEV/manifest.xml" \
+    | grep -q passthrough && pw="$pw manifest:passthrough"
+grep -q 'android.hardware.power@1.0-impl' "$DEV/device.mk" && pw="$pw device.mk:power@1.0-impl"
+grep -qE '^lib/hw/power\.[^/]*\.so$' "$DEV/proprietary-files.txt" && pw="$pw proprietary-files:power.*.so"
+for f in "$OUT"/system/lib/hw/power.*.so "$OUT"/system/vendor/lib/hw/android.hardware.power@1.0-impl.so; do
+    [ -e "$f" ] && pw="$pw out:${f#$OUT/}"
+done
+[ -z "$pw" ] && ok "sem HAL de energia em passthrough" || falha "HAL de energia em passthrough:$pw"
+
+# 6w. memfd_create na syscall 385 do ARM: o ART do 10 refaz o cache do JIT depois do fork do zygote
+#     com memfd_create e, sem ele, o system_server morre com SEGV_ACCERR no primeiro metodo
+#     compilado (17.1 #10). A bionic chama a 385; um numero errado no calls.S falharia calado.
+#     Conta as entradas CALL() do calls.S, como o entry-common.S faz, e confere o unistd.h.
+KARM=$ROOT/kernel/samsung/lt02/arch/arm
+if python3 -I - "$KARM/kernel/calls.S" "$KARM/include/asm/unistd.h" <<'PY'
+import re, sys
+# uma posicao por CALL(), inclusive CALL(ABI(...)) e CALL(OBSOLETE(...)); o nome e o primeiro simbolo
+texto = re.sub(r'/\*.*?\*/', '', open(sys.argv[1]).read(), flags=re.S)
+calls = [re.match(r'\s*(?:ABI\(|OBSOLETE\()?\s*(\w+)', m).group(1) for m in re.findall(r'\bCALL\((.*)\)', texto)]
+erros = []
+if 'sys_memfd_create' not in calls:
+    erros.append('calls.S sem sys_memfd_create')
+elif calls.index('sys_memfd_create') != 385:
+    erros.append('sys_memfd_create na posicao %d do calls.S' % calls.index('sys_memfd_create'))
+if not re.search(r'#define __NR_memfd_create\s+\(__NR_SYSCALL_BASE\+385\)', open(sys.argv[2]).read()):
+    erros.append('unistd.h sem __NR_memfd_create = 385')
+print('; '.join(erros)); sys.exit(1 if erros else 0)
+PY
+then
+    ok "memfd_create na syscall 385"
+else
+    falha "memfd_create fora da 385 (veja a linha acima)"
+fi
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic

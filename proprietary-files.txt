@@ -121,8 +121,7 @@ usr/share/alsa/pcm/surround71.conf
 bin/sensord
 lib/hw/sensors.mrvl.so
 
-# Luzes e energia
-lib/hw/power.mrvl.so
+# Luzes
 lib/libsecril-client.so
 vendor/lib/hw/lights.mrvl.so
 

@@ -22,7 +22,9 @@ ROOTS = [  # (seção, padrões relativos ao /system)
     # carrega os plugins por dlopen (fora do DT_NEEDED)
     ('Audio: alsa-lib', ['etc/asound.conf', 'usr/share/alsa/*', 'usr/lib/alsa-lib/*']),
     ('Sensores', ['lib/hw/sensors.mrvl.so', 'bin/sensord']),
-    ('Luzes e energia', ['vendor/lib/hw/lights.mrvl.so', 'lib/hw/power.mrvl.so']),
+    # Sem o power.mrvl: no 10 o power@1.0-impl em passthrough roda dentro do system_server e o
+    # destrutor dele da delete no power_module_t, que e estatico no blob (17.1 #10, test-tree.sh 6v)
+    ('Luzes', ['vendor/lib/hw/lights.mrvl.so']),
     ('Midia (OMX)', ['lib/libstagefrighthw.so', 'lib/libMrvlOmx.so']),
 ]
 # Bibliotecas do sistema que o AOSP sempre fornece mesmo sem módulo com esse nome no .mk
