@@ -334,6 +334,20 @@ else
     falha "BOARD_KERNEL_CMDLINE sem log_buf_len"
 fi
 
+# 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
+#     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
+#     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic
+#     (17.1 #7, 68 s). Confere o defconfig e, se for mais novo que ele, o .config do build.
+KDEF=$ROOT/kernel/samsung/lt02/arch/arm/configs/$(sed -n 's/^TARGET_KERNEL_CONFIG := //p' "$DEV/BoardConfig.mk")
+KCFG=$OUT/obj/KERNEL_OBJ/.config
+if grep -qx 'CONFIG_SERIAL_PXA_CONSOLE=y' "$KDEF"; then
+    falha "$(basename "$KDEF") com CONFIG_SERIAL_PXA_CONSOLE=y"
+elif [ -f "$KCFG" ] && [ "$KCFG" -nt "$KDEF" ] && grep -qx 'CONFIG_SERIAL_PXA_CONSOLE=y' "$KCFG"; then
+    falha "defconfig sem o console do PXA mas o .config do build tem"
+else
+    ok "sem console no UART do PXA"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
