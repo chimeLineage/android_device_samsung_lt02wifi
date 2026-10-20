@@ -13,7 +13,8 @@ ROOTS = [  # (seção, padrões relativos ao /system)
     ('GPU (Vivante GC1000, driver 4.6.9 build 8290)', [
         'lib/egl/libEGL_MRVL.so', 'lib/egl/libGLESv1_CM_MRVL.so', 'lib/egl/libGLESv2_MRVL.so',
         'lib/libGAL.so', 'lib/libGLESv2SC.so', 'lib/libgcu.so', 'lib/libgputex.so', 'lib/libgpucsc.so']),
-    ('Gralloc e HWComposer', ['lib/hw/gralloc.mrvl.so', 'lib/hw/hwcomposer.mrvl.so', 'lib/libHWComposerGC.so']),
+    # Sem o hwcomposer.mrvl/libHWComposerGC: o composer usa o HWC2OnFbAdapter (test-tree.sh 6s)
+    ('Gralloc', ['lib/hw/gralloc.mrvl.so']),
     ('Wi-Fi e Bluetooth (SD8787)', ['etc/firmware/mrvl/*', 'bin/MarvellWirelessDaemon', 'bin/macloader']),
     ('Audio', ['lib/hw/audio.primary.mrvl.so', 'lib/hw/audio_path.*.mrvl.so',
                'etc/audio_*.xml', 'etc/audio/*', 'etc/audio_VR/*']),

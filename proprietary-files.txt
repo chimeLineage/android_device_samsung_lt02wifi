@@ -8,10 +8,8 @@ lib/libgcu.so
 lib/libgpucsc.so
 lib/libgputex.so
 
-# Gralloc e HWComposer
+# Gralloc
 lib/hw/gralloc.mrvl.so
-lib/hw/hwcomposer.mrvl.so
-lib/libHWComposerGC.so
 lib/libmvmem.so
 
 # Wi-Fi e Bluetooth (SD8787)

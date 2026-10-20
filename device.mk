@@ -37,7 +37,8 @@ PRODUCT_COPY_FILES += \
 
 # HIDL: os HALs legados (blobs do KitKat) entram por passthrough (manifest.xml)
 # graphics: allocator e mapper do device (graphics/), no lugar dos -impl padrao; o composer@2.1-impl
-# adapta o hwcomposer.mrvl (HWC 1.x) com o HWC2On1Adapter (HwcLoader), dentro do SurfaceFlinger
+# roda dentro do SurfaceFlinger e, sem modulo hwcomposer no build, o HwcLoader dele usa o
+# HWC2OnFbAdapter do AOSP sobre o fb0 do gralloc.mrvl (proprietary-files.txt, test-tree.sh 6s)
 PRODUCT_PACKAGES += \
     android.hardware.graphics.composer@2.1-impl \
     android.hardware.audio@2.0-impl \
@@ -60,7 +61,6 @@ PRODUCT_PACKAGES += \
 # Áudio (HAL primário é blob; a2dp, usb e r_submix do AOSP)
 PRODUCT_PACKAGES += \
     libshim_audio \
-    libshim_atomic \
     audio.a2dp.default \
     audio.r_submix.default \
     audio.usb.default \

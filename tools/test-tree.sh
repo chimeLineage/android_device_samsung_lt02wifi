@@ -167,11 +167,12 @@ else
 fi
 
 # 6j. Composer: o handle de framebuffer do gralloc.mrvl tem fd -1 no data[0] e nao atravessa
-#     binder, entao o composer@2.1 (que adapta o hwcomposer.mrvl) roda passthrough no SurfaceFlinger
+#     binder, entao o composer@2.1 (HWC2OnFbAdapter sobre o fb0 do gralloc, 6s) roda passthrough
+#     no SurfaceFlinger
 if awk '/<name>android.hardware.graphics.composer<\/name>/{s=1; next} s && /<transport/{print; exit}' "$DEV/manifest.xml" \
        | grep -q '>passthrough<' && grep -q 'android.hardware.graphics.composer@2.1-impl' "$DEV/device.mk" \
        && ! grep -q 'graphics.composer@2.1-service' "$DEV/device.mk"; then
-    ok "composer@2.1 passthrough no SurfaceFlinger (HWC2On1Adapter)"
+    ok "composer@2.1 passthrough no SurfaceFlinger"
 else
     falha "composer: manifest sem passthrough, sem o composer@2.1-impl ou com o composer@2.1-service"
 fi
@@ -332,6 +333,25 @@ if grep -qE '^BOARD_KERNEL_CMDLINE :=.* log_buf_len=[0-9]+[KM]' "$DEV/BoardConfi
     fi
 else
     falha "BOARD_KERNEL_CMDLINE sem log_buf_len"
+fi
+
+# 6s. Sem modulo hwcomposer: o HWC da Vivante (hwcomposer.mrvl + libHWComposerGC) passa o dpy/sur
+#     da lista ao eglGetRenderBufferANDROID e o SurfaceFlinger do 10 nao tem superficie EGL de
+#     janela pra tela (17.1 #8: SIGSEGV em veglGetDisplayBackBuffer). Sem hwcomposer.* no build, o
+#     HwcLoader cai no HWC2OnFbAdapter sobre o fb0 do gralloc.mrvl. Confere o proprietary-files.txt,
+#     o makefile do vendor e o out: o build nao apaga do out/system o que saiu do makefile, e o que
+#     estiver la entra no system.img.
+hwc=$(grep -nE '(^|/)(hwcomposer\.[^/]*\.so|libHWComposerGC\.so)' "$DEV/proprietary-files.txt" \
+        "$ROOT/vendor/samsung/lt02wifi/lt02wifi-vendor.mk" 2>/dev/null)
+hwcout=$(ls "$OUT"/system/lib/hw/hwcomposer.*.so "$OUT"/vendor/lib/hw/hwcomposer.*.so 2>/dev/null)
+if [ -n "$hwc" ]; then
+    falha "HWC da Vivante ainda no build: $hwc"
+elif [ -n "$hwcout" ]; then
+    falha "modulo hwcomposer no out (entra no system.img; apague antes do build): $hwcout"
+elif ! grep -q '^lib/hw/gralloc.mrvl.so$' "$DEV/proprietary-files.txt"; then
+    falha "sem o gralloc.mrvl, que da o fb0 ao HWC2OnFbAdapter"
+else
+    ok "sem modulo hwcomposer: composer pelo HWC2OnFbAdapter sobre o fb0"
 fi
 
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
