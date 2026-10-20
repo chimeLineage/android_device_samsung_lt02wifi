@@ -13,5 +13,7 @@
 # microSD
 /devices/platform/sdhci-pxav3.0/mmc_host*            auto         auto    defaults                                                         voldmanaged=sdcard1:auto,encryptable=userdata
 
-# zram (o stock usa 350 MB)
-/dev/block/zram0                                     none         swap    defaults                                                         zramsize=367001600
+# zram (o stock usa 350 MB). max_comp_streams=-1: o fs_mgr do 10 escreve max_comp_streams quando o
+# valor e >= 0 (padrao 0) e o zram do 3.4 nao tem o arquivo; sem isto ele pula o swap inteiro (17.1 #12,
+# /proc/swaps vazio). test-tree.sh 6ae.
+/dev/block/zram0                                     none         swap    defaults                                                         zramsize=367001600,max_comp_streams=-1

@@ -572,6 +572,24 @@ else
     falha "rotacao: system.prop sem ORIENTATION_270, com o ro.sf.hwrotation morto, ou o sysprop mudou"
 fi
 
+KDEF_GOV=$ROOT/kernel/samsung/lt02/arch/arm/configs/$(sed -n 's/^TARGET_KERNEL_CONFIG := //p' "$DEV/BoardConfig.mk")
+
+# 6ae. zram de verdade: o fs_mgr do 10 escreve /sys/block/zram0/max_comp_streams quando o valor e >= 0
+#      (padrao 0) e, sem o arquivo, pula o swap inteiro. O zram deste kernel nao tem esse atributo, entao
+#      a linha do zram no fstab precisa do max_comp_streams=-1 (17.1 #12: /proc/swaps vazio).
+ZLINHA=$(grep -E '^/dev/block/zram0[[:space:]]' "$DEV/rootdir/fstab.pxa988")
+if grep -rqs 'max_comp_streams' "$ROOT/kernel/samsung/lt02/drivers/staging/zram" "$ROOT/kernel/samsung/lt02/drivers/block/zram"; then
+    ok "zram: o kernel tem max_comp_streams"
+elif echo "$ZLINHA" | grep -q 'zramsize=' && echo "$ZLINHA" | grep -q 'max_comp_streams=-1'; then
+    ok "zram no fstab com max_comp_streams=-1 (o zram do kernel nao tem o atributo)"
+else
+    falha "zram: linha do fstab sem zramsize ou sem max_comp_streams=-1: '$ZLINHA'"
+fi
+
+# 6ag. O resumo das medidas de desempenho (tools/medir_quadros.py) passa no teste de host
+bash "$DEV/tools/test-medir-quadros.sh" > /dev/null 2>&1 && ok "medir_quadros.py" \
+    || falha "medir_quadros.py (rode tools/test-medir-quadros.sh)"
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic
