@@ -527,6 +527,16 @@ for f in "$OUT"/system/etc/wifi/wpa_supplicant_overlay.conf "$OUT"/system/etc/wi
 done
 [ -z "$zz" ] && ok "supplicant do 10 (HIDL, /data/vendor/wifi)" || falha "supplicant no jeito do 8.1:$zz"
 
+# 6aa. O wificond do 10 descarta interface cuja resposta do nl80211 nao traz NL80211_ATTR_MAC
+#      ("Failed to get interface mac address", "No usable interface found", 17.1 #11); o
+#      nl80211_send_iface do 3.4 nao mandava (98104fdeda63 upstream, Lineage msm8974 298b0d6c3791).
+NLC=$ROOT/kernel/samsung/lt02/net/wireless/nl80211.c
+if sed -n '/^static int nl80211_send_iface(/,/^}/p' "$NLC" | grep -qE 'NL80211_ATTR_MAC, *ETH_ALEN, *dev->dev_addr'; then
+    ok "nl80211 manda o MAC da interface (wificond)"
+else
+    falha "nl80211_send_iface sem NL80211_ATTR_MAC: o wificond do 10 nao acha o wlan0"
+fi
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic
