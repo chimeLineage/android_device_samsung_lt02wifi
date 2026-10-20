@@ -49,6 +49,12 @@ TARGET_USES_64_BIT_BINDER := true
 
 # APEX achatado: o APEX atualizavel monta com loop + dm-verity, e o kernel 3.4 nao tem dm-verity
 TARGET_FLATTEN_APEX := true
+
+# Pontos de montagem do fstab que a raiz do 10 nao cria (a raiz vem do system.img). Sem o /efs o
+# mount_all falha, o ro.crypto.state fica vazio e o "on zygote-start" do init.rc nunca da start no
+# zygote: no 17.1 #9, com o SurfaceFlinger estavel, o zygote nao subiu (no #7 e no #8 ele so subia
+# pelo onrestart do SurfaceFlinger que caia). test-tree.sh 6u.
+BOARD_ROOT_EXTRA_FOLDERS := efs
 DEVICE_MANIFEST_FILE := $(DEVICE_PATH)/manifest.xml
 
 # Blobs KitKat com relocação de texto (libgpucsc, libippsp, liblvvefs)

@@ -40,3 +40,7 @@ ro.sys.sdcardfs=false
 # comeca no caminho legado (read/write bloqueantes) e essa variavel sai da conta. test-tree.sh 6o.
 ro.adb.nonblocking_ffs=0
 persist.adb.nonblocking_ffs=0
+# E o caminho legado ainda usa AIO, a nao ser com aio_compat (usb_legacy.cpp:282, "Devices on older
+# kernels (< 3.18) will not have aio support for ffs"): no 17.1 #9 o adbd ficou em "aio: got error
+# submitting read: Invalid argument" e o PC nao enumerou o tablet.
+sys.usb.ffs.aio_compat=1

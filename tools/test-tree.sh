@@ -292,18 +292,20 @@ else
 fi
 
 # 6o. adbd do 10: usa AIO no FunctionFS por padrao (ro.adb.nonblocking_ffs, system/core/adb/daemon/
-#     usb.cpp). Se os endpoints do f_fs do kernel nao tem aio_read/read_iter, o system.prop tem que
-#     mandar o adbd pro caminho legado, e o build.prop (se for mais novo) tem que ter a prop.
+#     usb.cpp), e o caminho legado tambem, a nao ser com sys.usb.ffs.aio_compat=1 (usb_legacy.cpp).
+#     Se os endpoints do f_fs do kernel nao tem aio_read/read_iter, o system.prop tem que pedir as
+#     duas coisas, e o build.prop (se for mais novo) tem que ter as duas props.
 FFSC=$ROOT/kernel/samsung/lt02/drivers/usb/gadget/f_fs.c
 if [ -f "$FFSC" ] && ! sed -n '/ffs_epfile_operations = {/,/^};/p' "$FFSC" | grep -qE 'aio_read|read_iter'; then
     bp=$OUT/system/build.prop
-    if ! grep -qx 'ro.adb.nonblocking_ffs=0' "$DEV/system.prop"; then
-        falha "f_fs sem AIO e system.prop sem ro.adb.nonblocking_ffs=0"
-    elif [ -f "$bp" ] && [ "$bp" -nt "$DEV/system.prop" ] && ! grep -qx 'ro.adb.nonblocking_ffs=0' "$bp"; then
-        falha "ro.adb.nonblocking_ffs=0 no system.prop mas nao no $bp"
-    else
-        ok "f_fs sem AIO: adbd no caminho legado (ro.adb.nonblocking_ffs=0)"
-    fi
+    faltam=""
+    for p in ro.adb.nonblocking_ffs=0 sys.usb.ffs.aio_compat=1; do
+        if ! grep -qx "$p" "$DEV/system.prop"; then faltam="$faltam $p (system.prop)"
+        elif [ -f "$bp" ] && [ "$bp" -nt "$DEV/system.prop" ] && ! grep -qx "$p" "$bp"; then faltam="$faltam $p (build.prop)"
+        fi
+    done
+    [ -z "$faltam" ] && ok "f_fs sem AIO: adbd sem AIO (nonblocking_ffs=0, aio_compat=1)" \
+        || falha "f_fs sem AIO e faltam:$faltam"
 else
     echo "pula  adbd: o f_fs do kernel tem AIO (ou nao existe)"
 fi
@@ -376,6 +378,38 @@ then
     ok "nenhuma acao do sys.usb.ffs.ready religa o android_usb"
 else
     falha "acao do sys.usb.ffs.ready religa o android_usb (veja a linha acima)"
+fi
+
+# 6u. Todo ponto de montagem do fstab existe na raiz: no 10 a raiz vem do system.img e so tem as
+#     pastas do system/core/rootdir/Android.mk mais o BOARD_ROOT_EXTRA_FOLDERS. Sem o /efs o
+#     mount_all falhou, o ro.crypto.state ficou vazio e o zygote nunca subiu (17.1 #9). Confere as
+#     regras e, se o out/root for mais novo que o BoardConfig, as pastas de fato.
+if python3 -I - "$DEV" "$ROOT" "$OUT/root" <<'PY'
+import os, re, sys
+dev, root, outroot = sys.argv[1:]
+board = open(dev + '/BoardConfig.mk').read()
+hw = re.search(r'androidboot\.hardware=(\S+)', board).group(1)
+extra = set((re.search(r'^BOARD_ROOT_EXTRA_FOLDERS\s*:?=\s*(.*)$', board, re.M) or [None, ''])[1].split())
+mk = open(root + '/system/core/rootdir/Android.mk').read()
+padrao = set(re.search(r'mkdir -p \$\(addprefix \$\(TARGET_ROOT_OUT\)/, *\\?\s*([^)]*)\$\(BOARD_ROOT_EXTRA_FOLDERS\)', mk).group(1).replace('\\', ' ').split())
+padrao |= {'cache'}  # BOARD_CACHEIMAGE_FILE_SYSTEM_TYPE, criado mais abaixo no mesmo Android.mk
+erros = []
+for l in open(dev + '/rootdir/fstab.' + hw):
+    c = l.split()
+    if l.startswith('#') or len(c) < 3 or not c[1].startswith('/') or c[2] in ('emmc', 'swap'):
+        continue
+    top = c[1].strip('/').split('/')[0]
+    if top not in padrao | extra:
+        erros.append('%s fora da raiz (falta em BOARD_ROOT_EXTRA_FOLDERS)' % c[1])
+    elif os.path.isdir(outroot) and os.path.getmtime(outroot) > os.path.getmtime(dev + '/BoardConfig.mk') \
+            and not os.path.isdir(os.path.join(outroot, top)):
+        erros.append('%s ausente em %s' % (top, outroot))
+print('; '.join(erros)); sys.exit(1 if erros else 0)
+PY
+then
+    ok "pontos de montagem do fstab na raiz"
+else
+    falha "ponto de montagem do fstab fora da raiz (veja a linha acima)"
 fi
 
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
