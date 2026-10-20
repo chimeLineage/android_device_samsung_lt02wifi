@@ -511,6 +511,22 @@ else
         || falha "HAL do Wi-Fi com a lib fallback:$wy"
 fi
 
+# 6z. Supplicant do 10: sobe so com -g/-O e o framework adiciona as interfaces pelo HIDL, que cria a
+#     configuracao em /data/vendor/wifi/wpa a partir do modelo do vendor. A linha do 8.1 (-i/-c com
+#     /data/misc/wifi) morria com "Failed to open config file" (17.1 #11). Confere o servico, as pastas
+#     do post-fs-data, a versao 1.2 no manifest e os overlays no vendor (onde o supplicant procura).
+zz=""
+svc=$(awk '/^service wpa_supplicant /{s=1} s{print} s && /^$/{exit}' "$DEV/rootdir/init.pxa988.rc")
+echo "$svc" | grep -qE '(^|[[:space:]\\])-(c|i)[^[:space:]]' && zz="$zz servico:-i/-c"
+echo "$svc" | grep -q -- '-O/data/vendor/wifi/wpa/sockets' || zz="$zz servico:sem -O/data/vendor/wifi/wpa/sockets"
+grep -qE '^[[:space:]]*mkdir /data/vendor/wifi/wpa/sockets ' "$DEV/rootdir/init.pxa988.rc" || zz="$zz sem mkdir /data/vendor/wifi/wpa/sockets"
+awk '/<name>android.hardware.wifi.supplicant<\/name>/{s=1; next} s && /<version>/{print; exit}' "$DEV/manifest.xml" | grep -q '1\.2' || zz="$zz manifest:supplicant sem 1.2"
+grep -q 'system/etc/wifi/[a-z_]*overlay.conf' "$DEV/device.mk" && zz="$zz device.mk:overlay no system"
+for f in "$OUT"/system/etc/wifi/wpa_supplicant_overlay.conf "$OUT"/system/etc/wifi/p2p_supplicant_overlay.conf; do
+    [ -e "$f" ] && zz="$zz out:${f#$OUT/}"
+done
+[ -z "$zz" ] && ok "supplicant do 10 (HIDL, /data/vendor/wifi)" || falha "supplicant no jeito do 8.1:$zz"
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic
