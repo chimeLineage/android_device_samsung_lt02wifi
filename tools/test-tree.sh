@@ -548,6 +548,17 @@ else
     falha "wifimac: teste de host, copia no device.mk ou start logo depois do rfkill"
 fi
 
+# 6ac. Todo patch de patches/ esta aplicado na arvore de verdade (o 6 so prova numa copia). Sem o
+#      0002 o SurfaceFlinger guarda o EGLImage do alvo da tela, o GLES da Vivante nunca grava o
+#      quadro no fb0 e o painel fica no splash do bootloader (tools/fbprobe, 20/10).
+fora=""
+for p in "$DEV"/patches/*/*.patch; do
+    proj=$(basename "$(dirname "$p")" | tr _ /)
+    git -C "$ROOT/$proj" apply --reverse --check "$p" 2>/dev/null || fora="$fora $proj/$(basename "$p")"
+done
+[ -z "$fora" ] && ok "patches aplicados na arvore" \
+    || falha "patches fora da arvore (rode patches/aplicar.sh):$fora"
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic

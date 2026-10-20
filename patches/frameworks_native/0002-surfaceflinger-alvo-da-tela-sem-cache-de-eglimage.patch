@@ -1,0 +1,45 @@
+Alvo da tela do SurfaceFlinger sem cache de EGLImage, pro GLES da Vivante do KitKat.
+O libGLESv2_MRVL so grava na memoria do buffer o que foi desenhado num FBO preso a um EGLImage
+quando esse EGLImage e destruido (ou o contexto acaba); glFinish, fence, glFlush e ate amostrar a
+textura nao gravam (tools/fbprobe, "fbprobe comosf gatilho fb", 20/10). O drawLayers da tela usa o
+cache e o EGLImage nunca morre: o quadro nao chega ao fb0 e o painel fica no splash do bootloader,
+enquanto a captura de tela (sem cache) sai certa. A flag vai direto nos defaults do libsurfaceflinger,
+e o patch so e aplicado nesta arvore.
+
+diff --git a/services/surfaceflinger/Android.bp b/services/surfaceflinger/Android.bp
+index 37b11de..40e9b0d 100644
+--- a/services/surfaceflinger/Android.bp
++++ b/services/surfaceflinger/Android.bp
+@@ -17,6 +17,8 @@ cc_defaults {
+         "-DLOG_TAG=\"SurfaceFlinger\"",
+         "-DGL_GLEXT_PROTOTYPES",
+         "-DEGL_EGLEXT_PROTOTYPES",
++        // lt02wifi: alvo da tela sem cache de EGLImage (o Android.bp nao ve o BoardConfig)
++        "-DMRVL_NO_FRAMEBUFFER_IMAGE_CACHE",
+     ],
+     shared_libs: [
+         "android.frameworks.vr.composer@1.0",
+diff --git a/services/surfaceflinger/SurfaceFlinger.cpp b/services/surfaceflinger/SurfaceFlinger.cpp
+index 21e9e8e..20e3aba 100644
+--- a/services/surfaceflinger/SurfaceFlinger.cpp
++++ b/services/surfaceflinger/SurfaceFlinger.cpp
+@@ -3572,8 +3572,18 @@ bool SurfaceFlinger::doComposeSurfaces(const sp<DisplayDevice>& displayDevice,
+                 clientCompositionLayers.push_back(layerSettings);
+             }
+         }
++#ifdef MRVL_NO_FRAMEBUFFER_IMAGE_CACHE
++        // O GLES da Vivante do KitKat (libGLESv2_MRVL) so grava na memoria do buffer o que foi
++        // desenhado num FBO preso a um EGLImage quando esse EGLImage e destruido (ou o contexto
++        // acaba). Com o cache, o EGLImage do alvo da tela vive para sempre e o quadro nunca chega
++        // ao fb0: o painel fica no splash do bootloader. Sem cache, o EGLImage morre no fim de
++        // cada drawLayers, como na captura de tela (device lt02wifi, tools/fbprobe).
++        const bool useFramebufferCache = false;
++#else
++        const bool useFramebufferCache = true;
++#endif
+         renderEngine.drawLayers(clientCompositionDisplay, clientCompositionLayers,
+-                                buf->getNativeBuffer(), /*useFramebufferCache=*/true, std::move(fd),
++                                buf->getNativeBuffer(), useFramebufferCache, std::move(fd),
+                                 readyFence);
+     } else if (displayId) {
+         mPowerAdvisor.setExpensiveRenderingExpected(*displayId, false);
