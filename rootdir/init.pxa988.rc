@@ -116,6 +116,14 @@ on boot
     write /sys/class/rfkill/rfkill0/state 1
     start wifimac
 
+# CPU em ondemand com amostragem de 10 ms depois do boot, como o BootComplete do powerpolicy.pxa988.xml
+# do stock. O kernel sobe em userspace na frequencia maxima (CONFIG_CPU_FREQ_DEFAULT_GOV_USERSPACE) e
+# no stock quem trocava era o HAL de energia da Marvell, que saiu no 17.1 (derrubava o system_server):
+# sem isto a CPU ficava em 1205 MHz o tempo todo e o SoC a 80 graus (trip passivo em 85). test-tree.sh 6af.
+on property:sys.boot_completed=1
+    write /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor ondemand
+    write /sys/devices/system/cpu/cpufreq/ondemand/sampling_rate 10000
+
 # MAC do Wi-Fi no wlan0 a partir do /efs/wifi/.mac.info: o chip sobe com o padrao da Marvell, porque o
 # MarvellWirelessDaemon nao passa mais o init_cfg ao driver embutido. Espera o wlan0 do rfkill acima e
 # aplica antes do system_server (configs/wifimac.sh, tools/test-wifimac.sh, test-tree.sh 6ab).

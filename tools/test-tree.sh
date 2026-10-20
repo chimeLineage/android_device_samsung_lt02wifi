@@ -586,6 +586,19 @@ else
     falha "zram: linha do fstab sem zramsize ou sem max_comp_streams=-1: '$ZLINHA'"
 fi
 
+# 6af. CPU sai do userspace depois do boot: o kernel sobe no governor padrao do defconfig e no stock quem
+#      trocava pra ondemand era o HAL de energia da Marvell, que saiu (17.1 #12: 1205 MHz fixos, SoC a
+#      80 graus). Com padrao userspace ou performance, o init tem que pedir o ondemand no boot_completed.
+if grep -qxE 'CONFIG_CPU_FREQ_DEFAULT_GOV_(USERSPACE|PERFORMANCE)=y' "$KDEF_GOV" 2>/dev/null; then
+    if awk '/^on property:sys.boot_completed=1$/{b=1; next} /^on |^service /{b=0} b && /write \/sys\/devices\/system\/cpu\/cpu0\/cpufreq\/scaling_governor ondemand/{f=1} END{exit !f}' "$DEV/rootdir/init.pxa988.rc"; then
+        ok "CPU em ondemand no boot_completed (o defconfig sobe em $(sed -n 's/^CONFIG_CPU_FREQ_DEFAULT_GOV_\(USERSPACE\|PERFORMANCE\)=y$/\1/p' "$KDEF_GOV"))"
+    else
+        falha "defconfig sobe em userspace/performance e o init.pxa988.rc nao poe ondemand no boot_completed"
+    fi
+else
+    ok "governor padrao do defconfig ja escala sozinho"
+fi
+
 # 6ag. O resumo das medidas de desempenho (tools/medir_quadros.py) passa no teste de host
 bash "$DEV/tools/test-medir-quadros.sh" > /dev/null 2>&1 && ok "medir_quadros.py" \
     || falha "medir_quadros.py (rode tools/test-medir-quadros.sh)"
