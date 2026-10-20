@@ -9,9 +9,13 @@
 # Antes de reiniciar, guarda em DIR o que o reboot apaga (logcat, dmesg, ps), a lista dos
 # tombstones e o last_kmsg, que aqui e o kernel do boot anterior: no boots=3, o que derrubou
 # o 2o boot. O TWRP le o /cache.
+# Guarda tambem o estado do gadget USB (funcoes, enable, state, os arquivos do FunctionFS do
+# adb e as props de usb/adb): no 17.1 #6 o PC enumerou o tablet sem o adb e nada disso ficou.
 DIR=${BOOTWATCH_DIR:-/cache/bootwatch}
 CONT=${BOOTWATCH_CONT:-/cache/bootwatch.boots}
 KMSG=${BOOTWATCH_KMSG:-/proc/last_kmsg}
+USB=${BOOTWATCH_USB:-/sys/class/android_usb/android0}
+FFS=${BOOTWATCH_FFS:-/dev/usb-ffs/adb}
 boots=$(cat "$CONT" 2>/dev/null)
 case $boots in
     '') boots=0 ;;
@@ -46,6 +50,13 @@ timeout 10 dmesg > "$DIR/dmesg.txt" 2>&1
 timeout 10 ps -A > "$DIR/ps.txt" 2>&1
 timeout 10 cat "$KMSG" > "$DIR/last_kmsg.txt" 2>&1
 ls -l /data/tombstones > "$DIR/tombstones.txt" 2>&1
+{
+    for f in functions enable state idVendor idProduct; do
+        echo "$f: $(cat "$USB/$f" 2>&1)"
+    done
+    ls -l "$FFS" 2>&1
+    getprop | grep -E 'usb|adb'
+} > "$DIR/usb.txt" 2>&1
 echo 0 > "$CONT"
 sync
 setprop sys.powerctl reboot,recovery

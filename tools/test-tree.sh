@@ -290,6 +290,50 @@ else
     falha "primeiro estagio do 10 (veja a linha acima)"
 fi
 
+# 6o. adbd do 10: usa AIO no FunctionFS por padrao (ro.adb.nonblocking_ffs, system/core/adb/daemon/
+#     usb.cpp). Se os endpoints do f_fs do kernel nao tem aio_read/read_iter, o system.prop tem que
+#     mandar o adbd pro caminho legado, e o build.prop (se for mais novo) tem que ter a prop.
+FFSC=$ROOT/kernel/samsung/lt02/drivers/usb/gadget/f_fs.c
+if [ -f "$FFSC" ] && ! sed -n '/ffs_epfile_operations = {/,/^};/p' "$FFSC" | grep -qE 'aio_read|read_iter'; then
+    bp=$OUT/system/build.prop
+    if ! grep -qx 'ro.adb.nonblocking_ffs=0' "$DEV/system.prop"; then
+        falha "f_fs sem AIO e system.prop sem ro.adb.nonblocking_ffs=0"
+    elif [ -f "$bp" ] && [ "$bp" -nt "$DEV/system.prop" ] && ! grep -qx 'ro.adb.nonblocking_ffs=0' "$bp"; then
+        falha "ro.adb.nonblocking_ffs=0 no system.prop mas nao no $bp"
+    else
+        ok "f_fs sem AIO: adbd no caminho legado (ro.adb.nonblocking_ffs=0)"
+    fi
+else
+    echo "pula  adbd: o f_fs do kernel tem AIO (ou nao existe)"
+fi
+
+# 6p. Ambient capabilities: se algum .rc do build pede "capabilities", o init do 10 so as da com
+#     PR_CAP_AMBIENT no kernel; sem isso ele avisa "kernel does not support ambient capabilities"
+#     e o servico sobe sem elas (o logd sai com status 1 e nao ha logcat: 17.1 #6, 20/10).
+PRCTL=$ROOT/kernel/samsung/lt02/include/linux/prctl.h
+CCAP=$ROOT/kernel/samsung/lt02/security/commoncap.c
+if grep -rqsE '^[[:space:]]*capabilities[[:space:]]' "$ROOT/system/core/logd/logd.rc" "$DEV/rootdir" "$DEV/configs"; then
+    grep -qE '^#define PR_CAP_AMBIENT[[:space:]]+47' "$PRCTL" && grep -q 'PR_CAP_AMBIENT' "$CCAP" \
+        && grep -q 'cap_ambient' "$CCAP" \
+        && ok "kernel com ambient capabilities (PR_CAP_AMBIENT no prctl.h e no commoncap.c)" \
+        || falha "servicos pedem capabilities e o kernel nao tem ambient capabilities"
+else
+    echo "pula  ambient capabilities: nenhum .rc pede capabilities"
+fi
+
+# 6q. log_buf_len no cmdline (o buffer de 256 KB girou antes dos 145 s no 17.1 #6) e, se o boot.img
+#     for mais novo que o BoardConfig, no cabecalho dele (cmdline em 64..576).
+if grep -qE '^BOARD_KERNEL_CMDLINE :=.* log_buf_len=[0-9]+[KM]' "$DEV/BoardConfig.mk"; then
+    if [ -f "$OUT/boot.img" ] && [ "$OUT/boot.img" -nt "$DEV/BoardConfig.mk" ] \
+        && ! dd if="$OUT/boot.img" bs=1 skip=64 count=512 2>/dev/null | tr -d '\0' | grep -q 'log_buf_len='; then
+        falha "log_buf_len no BoardConfig mas nao no cmdline do boot.img"
+    else
+        ok "log_buf_len no cmdline"
+    fi
+else
+    falha "BOARD_KERNEL_CMDLINE sem log_buf_len"
+fi
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then

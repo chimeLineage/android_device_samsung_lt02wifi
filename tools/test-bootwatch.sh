@@ -37,7 +37,8 @@ falha() { echo "FALHA $*"; falhas=$((falhas + 1)); }
 # roda <cenario> <setprop esperado (vazio = nenhum)> <amostras> <motivo (vazio = sem foto)>
 #      <contador antes (vazio = sem arquivo)> <contador depois (vazio = apagado)>
 roda() {
-    export CENARIO=$1 ESTADO="$T/$1" BOOTWATCH_DIR="$T/$1/foto" BOOTWATCH_CONT="$T/$1/boots" BOOTWATCH_KMSG="$T/kmsg"
+    export CENARIO=$1 ESTADO="$T/$1" BOOTWATCH_DIR="$T/$1/foto" BOOTWATCH_CONT="$T/$1/boots" BOOTWATCH_KMSG="$T/kmsg" \
+        BOOTWATCH_USB="$T/usb" BOOTWATCH_FFS="$T/ffs"
     mkdir -p "$ESTADO"; echo 0 > "$ESTADO/n"; : > "$ESTADO/setprop"
     [ -n "$5" ] && echo "$5" > "$BOOTWATCH_CONT"
     PATH="$T/bin:$PATH" sh "$SCRIPT" >/dev/null 2>&1 &
@@ -53,12 +54,17 @@ roda() {
         [ "$(cat "$F/motivo.txt" 2>/dev/null)" = "$4" ] || { falha "$1: motivo '$(cat "$F/motivo.txt" 2>/dev/null)' (esperado '$4')"; return; }
         grep -qx "LOGCAT -d -b all -v threadtime" "$F/logcat.txt" && grep -qx DMESG "$F/dmesg.txt" && grep -qx "PS -A" "$F/ps.txt" \
             && [ -e "$F/tombstones.txt" ] && cmp -s "$F/last_kmsg.txt" "$T/kmsg" \
+            && grep -qx 'functions: mtp,adb' "$F/usb.txt" && grep -qx 'state: CONFIGURED' "$F/usb.txt" \
+            && grep -q ' ep0$' "$F/usb.txt" && grep -q '^idProduct: cat: ' "$F/usb.txt" \
             || { falha "$1: foto incompleta: $(ls "$F" | paste -sd' ')"; return; }
     fi
     echo "ok   $1"
 }
 printf '[  9.10] Kernel panic - not syncing: boot anterior\n' > "$T/kmsg"   # o last_kmsg do boot que caiu
-R="sys.powerctl reboot,recovery fotos=6 cont=0"
+# gadget USB falso: idProduct ausente tem que aparecer como erro na foto, nao sumir
+mkdir -p "$T/usb" "$T/ffs"; : > "$T/ffs/ep0"
+echo mtp,adb > "$T/usb/functions"; echo 1 > "$T/usb/enable"; echo CONFIGURED > "$T/usb/state"; echo 18d1 > "$T/usb/idVendor"
+R="sys.powerctl reboot,recovery fotos=7 cont=0"
 roda fecha  ""  3  ""                     1 ""   # boot fecha: sem reboot nem foto, contador apagado
 roda loop   "$R" 6  "trocas=5 amostras=6"  1 0    # 2o boot sem fechar: amostra; pid muda: 5 trocas em 6
 roda parado "$R" 40 "trocas=0 amostras=40" "" 0   # pid fixo, nunca fecha: teto de 40

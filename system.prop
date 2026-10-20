@@ -32,3 +32,11 @@ ro.hardware.sensors=lt02wifi
 # recusa as opcoes do sdcard do 8.1 (multiuser, mask, userid, derive_gid), e o daemon aborta
 # ("failed to mount sdcardfs filesystem: Invalid argument", build #15). test-tree.sh 6i.
 ro.sys.sdcardfs=false
+
+# adbd do 10 usa AIO no FunctionFS por padrao (system/core/adb/daemon/usb.cpp, usb_init():
+# ro.adb.nonblocking_ffs, padrao true). O f_fs do kernel 3.4 nao tem aio_read/aio_write nos
+# endpoints (ffs_epfile_operations) e o io_submit volta EINVAL; o adbd so cai pro legado depois
+# dessa primeira leitura. No 17.1 #6 o PC enumerou 18d1:4ee2 e o adb nao apareceu. Com 0 o adbd ja
+# comeca no caminho legado (read/write bloqueantes) e essa variavel sai da conta. test-tree.sh 6o.
+ro.adb.nonblocking_ffs=0
+persist.adb.nonblocking_ffs=0
