@@ -21,24 +21,20 @@ on property:sys.usb.config=mtp && property:sys.usb.configfs=0
     write /sys/class/android_usb/android0/enable 1
     setprop sys.usb.state ${sys.usb.config}
 
-# mtp,adb: o adb e FunctionFS e so enumera quando o adbd escreve os descritores
-# (sys.usb.ffs.ready=1). Pra o gadget nao ficar invisivel enquanto isso, sobe mtp
-# primeiro (f_mtp enumera sem daemon); quando o ffs fica pronto, re-habilita com adb.
+# mtp,adb como o init.usb.rc do AOSP faz com o adb: funcoes e enable de uma vez. O kernel segura
+# o gadget desligado ate o adbd escrever os descritores e o liga sozinho (ffs_function_enable e
+# functionfs_ready_callback no android.c, com os hooks do enable_store). Nada no sys.usb.ffs.ready:
+# o init do 10 dispara a acao a cada setprop, o adbd marca ffs.ready=1 toda vez que reabre o
+# FunctionFS, e religar o gadget ali fez a leitura do adbd falhar (EINVAL) e ele reabrir em loop
+# no 17.1 #8 (182 vezes em 4 min, o PC sem conseguir enumerar). test-tree.sh 6t.
 on property:sys.usb.config=mtp,adb && property:sys.usb.configfs=0
-    write /sys/class/android_usb/android0/enable 0
-    write /sys/class/android_usb/android0/idVendor 18D1
-    write /sys/class/android_usb/android0/idProduct 4EE1
-    write /sys/class/android_usb/android0/functions mtp
-    write /sys/class/android_usb/android0/enable 1
-    setprop sys.usb.state mtp,adb
-    start adbd
-
-on property:sys.usb.ffs.ready=1 && property:sys.usb.config=mtp,adb && property:sys.usb.configfs=0
     write /sys/class/android_usb/android0/enable 0
     write /sys/class/android_usb/android0/idVendor 18D1
     write /sys/class/android_usb/android0/idProduct 4EE2
     write /sys/class/android_usb/android0/functions mtp,adb
     write /sys/class/android_usb/android0/enable 1
+    setprop sys.usb.state ${sys.usb.config}
+    start adbd
 
 on property:sys.usb.config=ptp && property:sys.usb.configfs=0
     write /sys/class/android_usb/android0/enable 0

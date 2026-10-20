@@ -354,6 +354,30 @@ else
     ok "sem modulo hwcomposer: composer pelo HWC2OnFbAdapter sobre o fb0"
 fi
 
+# 6t. Nenhuma acao do init no sys.usb.ffs.ready mexe no enable do android_usb: o init do 10 dispara a
+#     acao a cada setprop, o adbd marca ffs.ready=1 toda vez que reabre o FunctionFS, e religar o
+#     gadget ali derruba a leitura dele (EINVAL), que reabre de novo: 182 vezes em 4 min no 17.1 #8.
+#     O kernel ja segura o gadget ate o adbd abrir e o liga sozinho (functionfs_ready_callback).
+if python3 -I - "$DEV/rootdir" <<'PY'
+import glob, sys
+ruins = []
+for rc in sorted(glob.glob(sys.argv[1] + '/*.rc')):
+    bloco = None
+    for n, linha in enumerate(open(rc), 1):
+        s = linha.strip()
+        if s.startswith(('on ', 'service ', 'import ')):
+            bloco = (n, s) if s.startswith('on ') and 'sys.usb.ffs.ready' in s else None
+        elif bloco and 'android_usb/android0/enable' in s:
+            ruins.append('%s:%d (%s)' % (rc.rsplit('/', 1)[1], bloco[0], bloco[1]))
+            bloco = None
+print('; '.join(ruins)); sys.exit(1 if ruins else 0)
+PY
+then
+    ok "nenhuma acao do sys.usb.ffs.ready religa o android_usb"
+else
+    falha "acao do sys.usb.ffs.ready religa o android_usb (veja a linha acima)"
+fi
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic
