@@ -1,9 +1,3 @@
-minigbm: backend etnaviv (GPU Vivante pelo etnaviv, kernel 6.6 do lt02wifi)
-
-O etnaviv e so render: os buffers sao objetos GEM dele (DRM_IOCTL_ETNAVIV_GEM_NEW), write-combined
-e lineares; o Mesa (etnaviv) renderiza num tiled e resolve pro linear pelo RS, que quer largura em
-passos de 16 pixels e altura em passos de 8 linhas; o display (simpledrm) importa o dma-buf. O
-cros_gralloc abre o renderD128 e escolhe o backend pelo nome do driver DRM.
 diff --git a/Android.bp b/Android.bp
 index 63a50f7..ef349fb 100644
 --- a/Android.bp
@@ -16,6 +10,35 @@ index 63a50f7..ef349fb 100644
          "evdi.c",
          "exynos.c",
          "helpers_array.c",
+diff --git a/cros_gralloc/gralloc0/gralloc0.cc b/cros_gralloc/gralloc0/gralloc0.cc
+index 96593b8..3aa6bcb 100644
+--- a/cros_gralloc/gralloc0/gralloc0.cc
++++ b/cros_gralloc/gralloc0/gralloc0.cc
+@@ -57,7 +57,7 @@ static uint64_t gralloc0_convert_usage(int usage)
+ 		/* HWC wants to use display hardware, but can defer to OpenGL. */
+ 		use_flags |= BO_USE_SCANOUT | BO_USE_TEXTURE;
+ 	if (usage & GRALLOC_USAGE_HW_FB)
+-		use_flags |= BO_USE_NONE;
++		use_flags |= BO_USE_FRAMEBUFFER;
+ 	if (usage & GRALLOC_USAGE_EXTERNAL_DISP)
+ 		/*
+ 		 * This flag potentially covers external display for the normal drivers (i915,
+@@ -111,6 +111,15 @@ static int gralloc0_alloc(alloc_device_t *dev, int w, int h, int format, int usa
+ 		descriptor.use_flags &= ~BO_USE_SCANOUT;
+ 		supported = mod->driver->is_supported(&descriptor);
+ 	}
++	/*
++	 * A hint too, dropped last: backends that do not know it allocate as
++	 * before. Dropped before the scanout, it went even where only the
++	 * scanout was missing (a render node, 21/10).
++	 */
++	if (!supported && (usage & GRALLOC_USAGE_HW_FB)) {
++		descriptor.use_flags &= ~BO_USE_FRAMEBUFFER;
++		supported = mod->driver->is_supported(&descriptor);
++	}
+ 
+ 	if (!supported) {
+ 		drv_log("Unsupported combination -- HAL format: %u, HAL usage: %u, "
 diff --git a/drv.c b/drv.c
 index bc1f782..47983d8 100644
 --- a/drv.c
@@ -36,12 +59,25 @@ index bc1f782..47983d8 100644
  #ifdef DRV_EXYNOS
  		&backend_exynos,
  #endif
+diff --git a/drv.h b/drv.h
+index d27e845..72eb3bf 100644
+--- a/drv.h
++++ b/drv.h
+@@ -38,6 +38,8 @@ extern "C" {
+ #define BO_USE_RENDERSCRIPT		(1ull << 16)
+ #define BO_USE_TEXTURE			(1ull << 17)
+ #define BO_USE_HW_VIDEO_DECODER		(1ull << 18)
++/* the composition target the display reads (GRALLOC_USAGE_HW_FB) */
++#define BO_USE_FRAMEBUFFER		(1ull << 19)
+ 
+ 
+ /* Map flags */
 diff --git a/etnaviv.c b/etnaviv.c
 new file mode 100644
-index 0000000..ef8620b
+index 0000000..fef39b1
 --- /dev/null
 +++ b/etnaviv.c
-@@ -0,0 +1,119 @@
+@@ -0,0 +1,284 @@
 +/*
 + * Copyright 2026 The LineageOS Project
 + * Use of this source code is governed by a BSD-style license that can be
@@ -53,13 +89,28 @@ index 0000000..ef8620b
 + * by the RS engine, which wants the width in 16-pixel and the height in
 + * 8-line steps (etnaviv_resource.c, etnaviv_rs.c); the display, a separate
 + * KMS device, imports the dma-buf.
++ *
++ * The composition target (BO_USE_FRAMEBUFFER) is where the display reads:
++ * - with a display that scans memory itself (the SM-T210's "pxa988-lcd"
++ *   card), it is a dumb buffer of that card, contiguous, imported here for
++ *   the GPU to render into: the controller scans the GPU's output and no
++ *   copy is made;
++ * - else (simpledrm, which copies the frame with the CPU) it is a cached
++ *   etnaviv object: ARMv7 reads write-combined memory uncached. The kernel
++ *   syncs the caches around the importer's CPU access
++ *   (etnaviv_gem_dmabuf_begin_cpu_access()); mappings here go through
++ *   CPU_PREP and CPU_FINI.
 + */
 +
 +#include <drm/etnaviv_drm.h>
 +#include <errno.h>
++#include <fcntl.h>
 +#include <stdio.h>
++#include <stdlib.h>
 +#include <string.h>
 +#include <sys/mman.h>
++#include <time.h>
++#include <unistd.h>
 +#include <xf86drm.h>
 +
 +#include "drv_priv.h"
@@ -76,10 +127,55 @@ index 0000000..ef8620b
 +static const uint32_t texture_source_formats[] = { DRM_FORMAT_R8, DRM_FORMAT_YVU420,
 +						   DRM_FORMAT_YVU420_ANDROID };
 +
++/* the display card that scans memory itself, for the composition target */
++static const char scanout_driver[] = "pxa988-lcd";
++
++/*
++ * Looked for at the first composition target, which only the allocator
++ * makes: every process that maps buffers loads this backend.
++ */
++#define SCANOUT_UNKNOWN (-2)
++
++struct etnaviv_priv {
++	int scanout_fd;	/* -1: no such card */
++};
++
++static int etnaviv_open_scanout(void)
++{
++	char path[32];
++	drmVersionPtr version;
++	int i, fd;
++
++	for (i = 0; i < 8; i++) {
++		snprintf(path, sizeof(path), "/dev/dri/card%d", i);
++		fd = open(path, O_RDWR | O_CLOEXEC);
++		if (fd < 0)
++			continue;
++		version = drmGetVersion(fd);
++		if (version && !strcmp(version->name, scanout_driver)) {
++			drmFreeVersion(version);
++			drv_log("etnaviv: composition target on %s (%s)\n", path, scanout_driver);
++			return fd;
++		}
++		if (version)
++			drmFreeVersion(version);
++		close(fd);
++	}
++	drv_log("etnaviv: no %s card, composition target cached in etnaviv\n", scanout_driver);
++	return -1;
++}
++
 +static int etnaviv_init(struct driver *drv)
 +{
++	struct etnaviv_priv *priv = calloc(1, sizeof(*priv));
++
++	if (!priv)
++		return -ENOMEM;
++	priv->scanout_fd = SCANOUT_UNKNOWN;
++	drv->priv = priv;
++
 +	drv_add_combinations(drv, render_target_formats, ARRAY_SIZE(render_target_formats),
-+			     &LINEAR_METADATA, BO_USE_RENDER_MASK);
++			     &LINEAR_METADATA, BO_USE_RENDER_MASK | BO_USE_FRAMEBUFFER);
 +
 +	drv_add_combinations(drv, texture_source_formats, ARRAY_SIZE(texture_source_formats),
 +			     &LINEAR_METADATA, BO_USE_TEXTURE_MASK);
@@ -87,9 +183,62 @@ index 0000000..ef8620b
 +	return drv_modify_linear_combinations(drv);
 +}
 +
++static void etnaviv_close(struct driver *drv)
++{
++	struct etnaviv_priv *priv = drv->priv;
++
++	if (priv->scanout_fd >= 0)
++		close(priv->scanout_fd);
++	free(priv);
++	drv->priv = NULL;
++}
++
++/* a dumb buffer of the scanout card, imported into etnaviv */
++static int etnaviv_bo_create_scanout(struct bo *bo, int scanout_fd, uint32_t width,
++				     uint32_t height, uint32_t format)
++{
++	struct drm_mode_create_dumb create;
++	struct drm_mode_destroy_dumb destroy;
++	uint32_t handle;
++	size_t plane;
++	int prime_fd, ret;
++
++	memset(&create, 0, sizeof(create));
++	create.width = width;
++	create.height = height;
++	/* the bytes of one pixel of the single plane, in bits */
++	create.bpp = drv_stride_from_format(format, 1, 0) * 8;
++	ret = drmIoctl(scanout_fd, DRM_IOCTL_MODE_CREATE_DUMB, &create);
++	if (ret) {
++		drv_log("DRM_IOCTL_MODE_CREATE_DUMB on %s failed (%ux%u): %s\n", scanout_driver,
++			width, height, strerror(errno));
++		return -errno;
++	}
++
++	ret = drmPrimeHandleToFD(scanout_fd, create.handle, DRM_CLOEXEC | DRM_RDWR, &prime_fd);
++	if (!ret) {
++		ret = drmPrimeFDToHandle(bo->drv->fd, prime_fd, &handle);
++		close(prime_fd);
++	}
++	/* the import holds the buffer from here; the card's handle goes */
++	memset(&destroy, 0, sizeof(destroy));
++	destroy.handle = create.handle;
++	drmIoctl(scanout_fd, DRM_IOCTL_MODE_DESTROY_DUMB, &destroy);
++	if (ret) {
++		drv_log("%s buffer into etnaviv failed: %s\n", scanout_driver, strerror(errno));
++		return -errno;
++	}
++
++	drv_bo_from_format(bo, create.pitch, height, format);
++	for (plane = 0; plane < bo->num_planes; plane++)
++		bo->handles[plane].u32 = handle;
++	return 0;
++}
++
 +static int etnaviv_bo_create(struct bo *bo, uint32_t width, uint32_t height, uint32_t format,
 +			     uint64_t use_flags)
 +{
++	struct etnaviv_priv *priv = bo->drv->priv;
 +	struct drm_etnaviv_gem_new gem_new;
 +	uint32_t stride;
 +	size_t plane;
@@ -100,13 +249,18 @@ index 0000000..ef8620b
 +		width = ALIGN(width, ETNAVIV_RS_WIDTH_ALIGN);
 +		height = ALIGN(height, ETNAVIV_RS_HEIGHT_ALIGN);
 +	}
++	if ((use_flags & BO_USE_FRAMEBUFFER) && priv->scanout_fd == SCANOUT_UNKNOWN)
++		priv->scanout_fd = etnaviv_open_scanout();
++	if ((use_flags & BO_USE_FRAMEBUFFER) && priv->scanout_fd >= 0)
++		return etnaviv_bo_create_scanout(bo, priv->scanout_fd, width, height, format);
++
 +	/* ARM L1 cache lines are 64 bytes */
 +	stride = ALIGN(drv_stride_from_format(format, width, 0), 64);
 +	drv_bo_from_format(bo, stride, height, format);
 +
 +	memset(&gem_new, 0, sizeof(gem_new));
 +	gem_new.size = bo->total_size;
-+	gem_new.flags = ETNA_BO_WC;
++	gem_new.flags = (use_flags & BO_USE_FRAMEBUFFER) ? ETNA_BO_CACHED : ETNA_BO_WC;
 +	ret = drmIoctl(bo->drv->fd, DRM_IOCTL_ETNAVIV_GEM_NEW, &gem_new);
 +	if (ret) {
 +		drv_log("DRM_IOCTL_ETNAVIV_GEM_NEW failed (size=%zu): %s\n", bo->total_size,
@@ -138,6 +292,50 @@ index 0000000..ef8620b
 +		    gem_info.offset);
 +}
 +
++/* the CPU's view of a cached object, synced with the GPU's (cached objects only) */
++static int etnaviv_bo_invalidate(struct bo *bo, struct mapping *mapping)
++{
++	struct drm_etnaviv_gem_cpu_prep prep;
++	struct timespec now;
++	int ret;
++
++	if (!(bo->use_flags & BO_USE_FRAMEBUFFER))
++		return 0;
++
++	/* the timeout is an absolute CLOCK_MONOTONIC time */
++	clock_gettime(CLOCK_MONOTONIC, &now);
++	memset(&prep, 0, sizeof(prep));
++	prep.handle = bo->handles[0].u32;
++	prep.op = ((mapping->vma->map_flags & BO_MAP_READ) ? ETNA_PREP_READ : 0) |
++		  ((mapping->vma->map_flags & BO_MAP_WRITE) ? ETNA_PREP_WRITE : 0);
++	prep.timeout.tv_sec = now.tv_sec + 5;
++	prep.timeout.tv_nsec = now.tv_nsec;
++	ret = drmIoctl(bo->drv->fd, DRM_IOCTL_ETNAVIV_GEM_CPU_PREP, &prep);
++	if (ret) {
++		drv_log("DRM_IOCTL_ETNAVIV_GEM_CPU_PREP failed: %s\n", strerror(errno));
++		return -errno;
++	}
++	return 0;
++}
++
++static int etnaviv_bo_flush(struct bo *bo, struct mapping *mapping)
++{
++	struct drm_etnaviv_gem_cpu_fini fini;
++	int ret;
++
++	if (!(bo->use_flags & BO_USE_FRAMEBUFFER))
++		return 0;
++
++	memset(&fini, 0, sizeof(fini));
++	fini.handle = bo->handles[0].u32;
++	ret = drmIoctl(bo->drv->fd, DRM_IOCTL_ETNAVIV_GEM_CPU_FINI, &fini);
++	if (ret) {
++		drv_log("DRM_IOCTL_ETNAVIV_GEM_CPU_FINI failed: %s\n", strerror(errno));
++		return -errno;
++	}
++	return 0;
++}
++
 +static uint32_t etnaviv_resolve_format(uint32_t format, uint64_t use_flags)
 +{
 +	switch (format) {
@@ -154,10 +352,13 @@ index 0000000..ef8620b
 +const struct backend backend_etnaviv = {
 +	.name = "etnaviv",
 +	.init = etnaviv_init,
++	.close = etnaviv_close,
 +	.bo_create = etnaviv_bo_create,
 +	.bo_destroy = drv_gem_bo_destroy,
 +	.bo_import = drv_prime_bo_import,
 +	.bo_map = etnaviv_bo_map,
 +	.bo_unmap = drv_bo_munmap,
++	.bo_invalidate = etnaviv_bo_invalidate,
++	.bo_flush = etnaviv_bo_flush,
 +	.resolve_format = etnaviv_resolve_format,
 +};
