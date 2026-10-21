@@ -683,6 +683,7 @@ done
 grep -qx '    exec - root root -- /system/bin/sh /system/etc/kernel66-hwc-card.sh' "$RC" || pe="$pe rc:hwc-card"
 grep -qx '    exec - root root -- /system/bin/sh /system/etc/kernel66-fbcon.sh' "$RC" || pe="$pe rc:fbcon"
 grep -qx '    setprop ro.logd.auditd.dmesg false' "$RC" || pe="$pe rc:auditd.dmesg"
+grep -qx '    setprop debug.stagefright.ccodec 0' "$RC" || pe="$pe rc:ccodec"
 grep -qx 'PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66-fbcon.sh:system/etc/kernel66-fbcon.sh' \
     "$DEV/device.mk" || pe="$pe device.mk:fbcon"
 grep -qx 'PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66-hwc-card.sh:system/etc/kernel66-hwc-card.sh' \

@@ -36,6 +36,11 @@ on early-init && property:ro.boot.lt02_kernel=6.6
     # printk passa pelos consoles com interrupcoes desligadas; os avc seguem no logcat (bootlog.rc)
     exec - root root -- /system/bin/sh /system/etc/kernel66-fbcon.sh
     setprop ro.logd.auditd.dmesg false
+    # Sem ION no 6.6 (o ACK trocou por DMA-BUF heaps): o Codec2 busca o alocador ION ao iniciar um
+    # codec e cai num SIGSEGV (C2AllocatorIon::setUsageMapper), dentro do system_server e do systemui
+    # pelo SoundPool dos sons de interface (U1 de 21/10). Sem o Codec2 o MediaCodec usa os OMX.google
+    # (media_codecs_google_*.xml), que nao precisam de ION
+    setprop debug.stagefright.ccodec 0
     setprop ro.hardware.egl mesa
     setprop ro.hardware.gralloc minigbm
     setprop ro.hardware.hwcomposer drm_minigbm
