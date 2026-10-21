@@ -32,8 +32,10 @@ persist.logd.logpersistd.size=256
 ro.hardware.sensors=lt02wifi
 
 # Armazenamento pelo FUSE: o sdcardfs da Samsung no kernel 3.4 so conhece uid/gid/wgid/derive e
-# recusa as opcoes do sdcard do 8.1 (multiuser, mask, userid, derive_gid), e o daemon aborta
-# ("failed to mount sdcardfs filesystem: Invalid argument", build #15). test-tree.sh 6i.
+# recusa as opcoes do sdcard (multiuser, mask, userid, derive_gid), e o daemon aborta ("failed to
+# mount sdcardfs filesystem: Invalid argument", build #15); o 6.6 nem tem sdcardfs. O sdcard do 10
+# perdeu o FUSE e insistia no sdcardfs mesmo com esta prop (emulated "unmountable" nos dois
+# kernels): patches/system_core/0001 traz de volta o FUSE do 8.1 para esse caso. test-tree.sh 6i.
 ro.sys.sdcardfs=false
 
 # adbd do 10 usa AIO no FunctionFS por padrao (system/core/adb/daemon/usb.cpp, usb_init():

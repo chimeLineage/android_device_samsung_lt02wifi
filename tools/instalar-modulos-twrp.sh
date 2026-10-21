@@ -2,8 +2,9 @@
 # Grava arquivos do out/ no system do tablet pelo TWRP, sem build de zip (regra de bring-up do
 # DraVee: edicao direta, com copia do que havia e registro no PROGRESSO-aogo.md). Monta o SYSTEM
 # (mmcblk0p14) em /mnt/s, guarda em <copia>/ o que cada caminho tinha (ou anota que nao existia),
-# copia o novo e poe dono, modo e rotulo SELinux iguais aos de um vizinho do mesmo diretorio (o
-# chcon do TWRP volta 1 mesmo quando o rotulo ja esta certo: confere pelo ls -Z, nao pelo codigo).
+# copia o novo e poe dono root e o rotulo SELinux que o arquivo ja tinha, ou o de um vizinho do
+# mesmo diretorio quando e novo (o chcon do TWRP volta 1 mesmo quando o rotulo ja esta certo:
+# confere pelo ls -Z, nao pelo codigo).
 # Links simbolicos do out/ viram links no tablet. Confere o sha256 de cada arquivo depois.
 # O adbd do TWRP sempre sai com 0: tudo e julgado pela saida.
 #
@@ -54,9 +55,13 @@ for a in "$@"; do
         continue
     fi
     "${A[@]}" push "$o" /tmp/modulo > /dev/null 2>&1 || { echo "FALHA $c: push"; falhas=$((falhas + 1)); continue; }
-    # rotulo de um vizinho; diretorio sem vizinho (acabou de nascer): o do proprio diretorio
+    # arquivo que ja existia fica com o rotulo dele (o /system/bin/sdcard e sdcardd_exec, nao o
+    # system_file dos vizinhos: 21/10); novo leva o de um vizinho; diretorio sem vizinho (acabou
+    # de nascer), o do proprio diretorio
     viz=$(sh_remoto "ls '$dir' | grep -v '^$(basename "$c")\$' | head -1")
-    if [ -n "$viz" ]; then
+    if [ "$antes" != NOVO ]; then
+        rot=$(sh_remoto "ls -Z '$alvo'" | grep -o 'u:object_r:[a-z0-9_]*:s0' | head -1)
+    elif [ -n "$viz" ]; then
         rot=$(sh_remoto "ls -Zd '$dir/$viz'" | grep -o 'u:object_r:[a-z0-9_]*:s0' | head -1)
     else
         rot=$(sh_remoto "ls -Zd '$dir'" | grep -o 'u:object_r:[a-z0-9_]*:s0' | head -1)

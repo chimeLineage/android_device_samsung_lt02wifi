@@ -155,13 +155,15 @@ else
     falha "sensors.lt02wifi: rode tools/test-sensors-lt02wifi.sh e confira device.mk e system.prop"
 fi
 
-# 6i. sdcardfs: se o do kernel nao conhece a opcao multiuser que o sdcard do 8.1 passa, o
-#     armazenamento tem que ir pelo FUSE (ro.sys.sdcardfs=false), senao o daemon aborta no mount
+# 6i. sdcardfs: se o do kernel nao conhece a opcao multiuser que o sdcard passa, o
+#     armazenamento tem que ir pelo FUSE (ro.sys.sdcardfs=false), senao o daemon aborta no mount;
+#     no 10 o FUSE so existe com o patch do system/core (o sdcard do AOSP 10 so monta sdcardfs)
 SDFS=$ROOT/kernel/samsung/lt02/fs/sdcardfs/main.c
 if [ -f "$SDFS" ] && ! grep -q '"multiuser"' "$SDFS"; then
     grep -qx 'ro.sys.sdcardfs=false' "$DEV/system.prop" \
-        && ok "sdcardfs do kernel sem multiuser: armazenamento pelo FUSE" \
-        || falha "sdcardfs do kernel sem multiuser e system.prop sem ro.sys.sdcardfs=false"
+        && grep -q 'run_fuse' "$DEV/patches/system_core/0001-sdcard-fuse-quando-nao-ha-sdcardfs.patch" \
+        && ok "sdcardfs do kernel sem multiuser: armazenamento pelo FUSE (prop e patch)" \
+        || falha "sdcardfs do kernel sem multiuser: falta ro.sys.sdcardfs=false ou o patch do FUSE"
 else
     echo "pula  sdcardfs: o do kernel conhece multiuser (ou nao existe)"
 fi
