@@ -553,7 +553,8 @@ fi
 #      quadro no fb0 e o painel fica no splash do bootloader (tools/fbprobe, 20/10).
 fora=""
 for p in "$DEV"/patches/*/*.patch; do
-    proj=$(basename "$(dirname "$p")" | tr _ /)
+    d=$(dirname "$p")
+    if [ -f "$d/projeto" ]; then proj=$(cat "$d/projeto"); else proj=$(basename "$d" | tr _ /); fi
     git -C "$ROOT/$proj" apply --reverse --check "$p" 2>/dev/null || fora="$fora $proj/$(basename "$p")"
 done
 [ -z "$fora" ] && ok "patches aplicados na arvore" \

@@ -1,0 +1,91 @@
+drm_hwcomposer: camada que a tela nao mostra vai pra composicao do cliente
+
+O CanImportBuffer do importador do minigbm dizia sim pra todo buffer, e uma camada sozinha ia pro
+plano primario mesmo quando o dispositivo KMS nao a exibe: no kernel 6.6 do lt02wifi o simpledrm so
+aceita framebuffer do tamanho da tela (1024x600) e a tela girada (ORIENTATION_270) faz as camadas
+dos apps 600x1024; o drmModeAddFB2 falhava com EINVAL no present ("bad framebuffer width 600,
+should be >= 1024", U1 de 21/10) e o quadro se perdia. Agora o importador le no Init os limites de
+tamanho do dispositivo e os formatos dos planos e so aceita o buffer que cabe neles; o resto o
+surfaceflinger compoe na GPU, no alvo do cliente.
+diff --git a/platformminigbm.cpp b/platformminigbm.cpp
+index dce1d11..04a11d7 100644
+--- a/platformminigbm.cpp
++++ b/platformminigbm.cpp
+@@ -64,9 +64,47 @@ int DrmMinigbmImporter::Init() {
+     ALOGW("Using non-minigbm gralloc module: %s/%s\n", gralloc_->common.name,
+           gralloc_->common.author);
+ 
++  drmModeResPtr res = drmModeGetResources(drm_->fd());
++  if (!res) {
++    ALOGE("Failed to get the DRM resources");
++    return -ENODEV;
++  }
++  min_width_ = res->min_width;
++  max_width_ = res->max_width;
++  min_height_ = res->min_height;
++  max_height_ = res->max_height;
++  drmModeFreeResources(res);
++
++  drmModePlaneResPtr planes = drmModeGetPlaneResources(drm_->fd());
++  if (!planes) {
++    ALOGE("Failed to get the DRM planes");
++    return -ENODEV;
++  }
++  for (uint32_t i = 0; i < planes->count_planes; i++) {
++    drmModePlanePtr plane = drmModeGetPlane(drm_->fd(), planes->planes[i]);
++    if (!plane)
++      continue;
++    formats_.insert(plane->formats, plane->formats + plane->count_formats);
++    drmModeFreePlane(plane);
++  }
++  drmModeFreePlaneResources(planes);
++  ALOGI("Scanout: %ux%u to %ux%u, %zu formats", min_width_, min_height_,
++        max_width_, max_height_, formats_.size());
+   return 0;
+ }
+ 
++// A layer the display cannot show (a 600x1024 portrait buffer on a 1024x600
++// simpledrm, a format no plane takes) goes to client composition instead of
++// failing drmModeAddFB2 at present time
++bool DrmMinigbmImporter::CanImportBuffer(buffer_handle_t handle) {
++  cros_gralloc_handle *gr_handle = (cros_gralloc_handle *)handle;
++  if (!gr_handle)
++    return false;
++  return gr_handle->width >= min_width_ && gr_handle->width <= max_width_ &&
++         gr_handle->height >= min_height_ && gr_handle->height <= max_height_ &&
++         formats_.count(gr_handle->format);
++}
++
+ int DrmMinigbmImporter::ImportBuffer(buffer_handle_t handle, hwc_drm_bo_t *bo) {
+   cros_gralloc_handle *gr_handle = (cros_gralloc_handle *)handle;
+   if (!gr_handle)
+diff --git a/platformminigbm.h b/platformminigbm.h
+index 25f8404..a73bfd2 100644
+--- a/platformminigbm.h
++++ b/platformminigbm.h
+@@ -23,6 +23,8 @@
+ 
+ #include <hardware/gralloc.h>
+ 
++#include <set>
++
+ namespace android {
+ 
+ class DrmMinigbmImporter : public DrmGenericImporter {
+@@ -33,10 +35,16 @@ class DrmMinigbmImporter : public DrmGenericImporter {
+   int Init();
+ 
+   int ImportBuffer(buffer_handle_t handle, hwc_drm_bo_t *bo) override;
++  bool CanImportBuffer(buffer_handle_t handle) override;
+ 
+  private:
+   DrmDevice *drm_;
+ 
++  // What the KMS device scans out: framebuffer size limits (a simpledrm
++  // framebuffer has to cover its whole screen) and the primary planes' formats
++  uint32_t min_width_ = 0, max_width_ = 0, min_height_ = 0, max_height_ = 0;
++  std::set<uint32_t> formats_;
++
+   const gralloc_module_t *gralloc_;
+ };
+ 

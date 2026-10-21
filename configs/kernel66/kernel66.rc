@@ -29,6 +29,9 @@ on boot && property:ro.boot.lt02_kernel=6.6
 # blobs da Marvell (libEGL_MRVL, gralloc.mrvl pelo ro.board.platform, HWC2OnFbAdapter). O etnaviv e o
 # simpledrm disputam os numeros dos cards, entao o HWC recebe o card do simple-framebuffer pelo sysfs.
 on early-init && property:ro.boot.lt02_kernel=6.6
+    # sem driver de entrada ainda (touch e teclas), o ueventd nao cria o /dev/input e o EventHub do
+    # system_server aborta ("Could not register INotify for /dev/input", U1 de 21/10)
+    mkdir /dev/input 0755 root root
     setprop ro.hardware.egl mesa
     setprop ro.hardware.gralloc minigbm
     setprop ro.hardware.hwcomposer drm_minigbm

@@ -12,7 +12,7 @@ falha() { echo "FALHA $1"; falhas=$((falhas+1)); }
 
 # Arvore falsa: cada projeto vira um git novo com so os arquivos que os patches tocam
 for d in "$DEV"/patches/*/; do
-    proj=$(basename "$d" | tr _ /)
+    if [ -f "$d/projeto" ]; then proj=$(cat "$d/projeto"); else proj=$(basename "$d" | tr _ /); fi
     # so os que ja existem no HEAD: arquivo novo de patch (--- /dev/null) nao tem o que copiar
     arqs=$(for f in $(sed -n 's|^+++ b/||p' "$d"*.patch | sort -u); do
         git -C "$ROOT/$proj" cat-file -e "HEAD:$f" 2>/dev/null && echo "$f"; done)

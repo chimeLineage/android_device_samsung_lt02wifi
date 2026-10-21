@@ -1,0 +1,80 @@
+mesa: EGL do Android abre o no de render por caminho quando o libdrm nao lista nenhum
+
+O droid_open_device() so tentava os nos de render que o drmGetDevices2() lista, e o libdrm deixa
+de fora um dispositivo de plataforma sem no de device tree (sem OF_FULLNAME no uevent): o
+dispositivo virtual "etnaviv" do kernel 6.6 e um, e o unico listado era o simpledrm, que nao tem no
+de render. eglInitialize falhava com "Failed to open any DRM device" (lt02wifi, U1 de 21/10). Sem
+nenhum no de render na lista, tenta /dev/dri/renderD128 em diante e avisa no log quantos achou.
+diff --git a/src/egl/drivers/dri2/platform_android.c b/src/egl/drivers/dri2/platform_android.c
+index c5249da..305a7c3 100644
+--- a/src/egl/drivers/dri2/platform_android.c
++++ b/src/egl/drivers/dri2/platform_android.c
+@@ -33,6 +33,9 @@
+ #include <fcntl.h>
+ #include <xf86drm.h>
+ #include <stdbool.h>
++#include <stdio.h>
++#include <string.h>
++#include <unistd.h>
+ #include <sync/sync.h>
+ 
+ #include "loader.h"
+@@ -1259,15 +1262,37 @@ droid_open_device(_EGLDisplay *disp)
+    const int nbr_filters = sizeof(filters)/sizeof(drm_match_t);
+ 
+    drmDevicePtr devices[MAX_DRM_DEVICES];
+-   num_devices = drmGetDevices2(0, devices, MAX_DRM_DEVICES);
++   char *paths[MAX_DRM_DEVICES + DRM_MAX_MINOR];
++   int num_paths = 0;
+ 
++   num_devices = drmGetDevices2(0, devices, MAX_DRM_DEVICES);
+    if (num_devices < 0) {
+       _eglLog(_EGL_WARNING, "Failed to find any DRM devices");
+-      return -1;
++      num_devices = 0;
++   }
++   for (int i = 0; i < num_devices; i++)
++      if (devices[i]->available_nodes & (1 << DRM_NODE_RENDER))
++         paths[num_paths++] = strdup(devices[i]->nodes[DRM_NODE_RENDER]);
++   drmFreeDevices(devices, num_devices);
++
++   /*
++    * drmGetDevices2() leaves out a platform device without a device tree
++    * node, which has no OF_FULLNAME to parse: the virtual "etnaviv" device
++    * that binds the Vivante cores is one. Then try the render nodes by path.
++    */
++   if (num_paths == 0) {
++      for (int minor = 128; minor < 128 + DRM_MAX_MINOR; minor++) {
++         char path[64];
++         snprintf(path, sizeof(path), DRM_RENDER_DEV_NAME, DRM_DIR_NAME, minor);
++         if (access(path, F_OK) == 0)
++            paths[num_paths++] = strdup(path);
++      }
++      _eglLog(_EGL_WARNING, "%s(): drmGetDevices2 lists no render node, "
++              "%d found under %s", __func__, num_paths, DRM_DIR_NAME);
+    }
+ 
+-   for (int i = 0; i < num_devices; i++) {
+-      char *dev_path = devices[i]->nodes[DRM_NODE_RENDER];
++   for (int i = 0; i < num_paths; i++) {
++      char *dev_path = paths[i];
+       fd = loader_open_device(dev_path);
+       if (fd == -1) {
+          _eglLog(_EGL_WARNING, "%s() Failed to open DRM device %s",
+@@ -1278,6 +1303,7 @@ droid_open_device(_EGLDisplay *disp)
+       if (drmHandleMatch(fd, filters, nbr_filters))
+          goto next;
+ 
++      _eglLog(_EGL_DEBUG, "%s(): %s", __func__, dev_path);
+       break;
+ 
+ next:
+@@ -1290,6 +1316,8 @@ next:
+       }
+       continue;
+    }
++   for (int i = 0; i < num_paths; i++)
++      free(paths[i]);
+ 
+    if (fallback_fd < 0 && fd < 0) {
+       _eglLog(_EGL_WARNING, "Failed to open any DRM device");

@@ -1,0 +1,23 @@
+drm_hwcomposer: conector Unknown (simpledrm) e DPI contam como tela interna
+
+Um display so nascia de conector interno (LVDS, eDP, DSI, VIRTUAL) ou externo (HDMI, DP, DVI, VGA).
+O simpledrm, que no kernel 6.6 do lt02wifi entrega o painel que o bootloader acendeu, tem conector
+Unknown, e o HWC parava em "Failed to initialize any displays" com o surfaceflinger caindo logo
+depois (U1 de 21/10). Unknown e DPI (painel paralelo) passam a ser a tela interna.
+diff --git a/drmconnector.cpp b/drmconnector.cpp
+index f272024..e528f17 100644
+--- a/drmconnector.cpp
++++ b/drmconnector.cpp
+@@ -88,8 +88,11 @@ void DrmConnector::set_display(int display) {
+ }
+ 
+ bool DrmConnector::internal() const {
++  // simpledrm (the panel the bootloader lit, handed over as a
++  // simple-framebuffer) has a connector of type Unknown: the built-in screen
+   return type_ == DRM_MODE_CONNECTOR_LVDS || type_ == DRM_MODE_CONNECTOR_eDP ||
+-         type_ == DRM_MODE_CONNECTOR_DSI || type_ == DRM_MODE_CONNECTOR_VIRTUAL;
++         type_ == DRM_MODE_CONNECTOR_DSI || type_ == DRM_MODE_CONNECTOR_VIRTUAL ||
++         type_ == DRM_MODE_CONNECTOR_DPI || type_ == DRM_MODE_CONNECTOR_Unknown;
+ }
+ 
+ bool DrmConnector::external() const {
