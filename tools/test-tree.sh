@@ -669,7 +669,8 @@ grep -qx '    setprop sys.usb.configfs 1' "$RC" || pe="$pe rc:configfs"
 
 # 6ah. Graficos abertos no kernel 6.6: o Mesa com o etnaviv (BOARD_GPU_DRIVERS), os tres modulos no
 #      device.mk, o patch do backend etnaviv do minigbm, as tres props so com lt02_kernel=6.6 e o
-#      script que acha o card do simpledrm instalado e chamado (testado em test-kernel66-hwc-card.sh).
+#      script que acha o card do simpledrm instalado e chamado (testado em test-kernel66-hwc-card.sh); o log
+#      do kernel sem o fbcon e sem as copias dos avc no userspace (test-kernel66-fbcon.sh).
 pe=""
 grep -qx 'BOARD_GPU_DRIVERS := etnaviv' "$DEV/BoardConfig.mk" || pe="$pe BoardConfig:BOARD_GPU_DRIVERS"
 for m in libGLES_mesa gralloc.minigbm hwcomposer.drm_minigbm; do
@@ -680,6 +681,10 @@ for p in "ro.hardware.egl mesa" "ro.hardware.gralloc minigbm" "ro.hardware.hwcom
     grep -qx "    setprop $p" "$RC" || pe="$pe rc:$p"
 done
 grep -qx '    exec - root root -- /system/bin/sh /system/etc/kernel66-hwc-card.sh' "$RC" || pe="$pe rc:hwc-card"
+grep -qx '    exec - root root -- /system/bin/sh /system/etc/kernel66-fbcon.sh' "$RC" || pe="$pe rc:fbcon"
+grep -qx '    setprop ro.logd.auditd.dmesg false' "$RC" || pe="$pe rc:auditd.dmesg"
+grep -qx 'PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66-fbcon.sh:system/etc/kernel66-fbcon.sh' \
+    "$DEV/device.mk" || pe="$pe device.mk:fbcon"
 grep -qx 'PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66-hwc-card.sh:system/etc/kernel66-hwc-card.sh' \
     "$DEV/device.mk" || pe="$pe device.mk:hwc-card"
 [ "$(grep -c '^on ' "$RC")" = "$(grep -c '^on .* && property:ro.boot.lt02_kernel=6.6$' "$RC")" ] || pe="$pe rc:acao-sem-guarda"

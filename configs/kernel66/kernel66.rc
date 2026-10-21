@@ -32,6 +32,10 @@ on early-init && property:ro.boot.lt02_kernel=6.6
     # sem driver de entrada ainda (touch e teclas), o ueventd nao cria o /dev/input e o EventHub do
     # system_server aborta ("Could not register INotify for /dev/input", U1 de 21/10)
     mkdir /dev/input 0755 root root
+    # o log do kernel sem o fbcon (kernel66-fbcon.sh) e sem as copias dos avc do logd: cada linha do
+    # printk passa pelos consoles com interrupcoes desligadas; os avc seguem no logcat (bootlog.rc)
+    exec - root root -- /system/bin/sh /system/etc/kernel66-fbcon.sh
+    setprop ro.logd.auditd.dmesg false
     setprop ro.hardware.egl mesa
     setprop ro.hardware.gralloc minigbm
     setprop ro.hardware.hwcomposer drm_minigbm
