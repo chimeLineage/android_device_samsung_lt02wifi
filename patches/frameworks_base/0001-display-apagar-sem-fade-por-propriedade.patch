@@ -1,0 +1,32 @@
+Apagar a tela sem o fade (ColorFade) quando ro.config.display_color_fade_disabled=true: o
+config_displayColorFadeDisabled do Android 12 trazido pro 10. No lt02wifi o fade custava 690 a 730 ms
+entre soltar o power e o painel apagar (tools tecla-power.sh do kernel 6.6, 21/10): o contexto EGL do
+Mesa, o screenshot e os shaders no system_server (200 a 400 ms sem nada na tela) e depois os 400 ms da
+animacao em poucos quadros. Sem o fade o caminho e o mesmo do ro.config.low_ram (o do Android Go).
+Propriedade e nao recurso porque um recurso novo no framework renumera o com.android.internal.R e
+obriga a recompilar todo app da plataforma.
+
+diff --git a/services/core/java/com/android/server/display/DisplayPowerController.java b/services/core/java/com/android/server/display/DisplayPowerController.java
+index 3aed2c81..8db8d14d 100644
+--- a/services/core/java/com/android/server/display/DisplayPowerController.java
++++ b/services/core/java/com/android/server/display/DisplayPowerController.java
+@@ -42,6 +42,7 @@ import android.os.Message;
+ import android.os.PowerManager;
+ import android.os.RemoteException;
+ import android.os.SystemClock;
++import android.os.SystemProperties;
+ import android.os.Trace;
+ import android.os.UserHandle;
+ import android.provider.Settings;
+@@ -510,7 +511,10 @@ final class DisplayPowerController implements AutomaticBrightnessController.Call
+             }
+         }
+ 
+-        mColorFadeEnabled = !ActivityManager.isLowRamDeviceStatic();
++        // Android 12's config_displayColorFadeDisabled, as a property: a new
++        // framework resource renumbers com.android.internal.R
++        mColorFadeEnabled = !ActivityManager.isLowRamDeviceStatic()
++                && !SystemProperties.getBoolean("ro.config.display_color_fade_disabled", false);
+         mColorFadeFadesConfig = resources.getBoolean(
+                 com.android.internal.R.bool.config_animateScreenLights);
+ 

@@ -694,6 +694,25 @@ grep -qx 'PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66-hwc-card
 [ -z "$pe" ] && ok "kernel 6.6: Mesa etnaviv, minigbm e drm_hwcomposer so com lt02_kernel=6.6" \
     || falha "graficos do 6.6:$pe"
 
+# 6ai. Tecla power: o painel apaga sem o fade (a propriedade do system.prop e a mesma que o patch do
+#      DisplayPowerController le) e a luz roda em processo proprio (hwbinder no manifest, o -service no
+#      device.mk): passthrough, cada setLight abria o lights.mrvl de novo
+pe=""
+PF=$DEV/patches/frameworks_base/0001-display-apagar-sem-fade-por-propriedade.patch
+prop=ro.config.display_color_fade_disabled
+grep -qF "+                && !SystemProperties.getBoolean(\"$prop\", false);" "$PF" 2>/dev/null || pe="$pe patch:$prop"
+grep -qx "$prop=true" "$DEV/system.prop" || pe="$pe system.prop:$prop"
+grep -q '^    android.hardware.light@2.0-service \\$' "$DEV/device.mk" || pe="$pe device.mk:light-service"
+luz=$(python3 -I - "$DEV/manifest.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+for h in ET.parse(sys.argv[1]).getroot().iter("hal"):
+    if h.findtext("name") == "android.hardware.light":
+        print(h.findtext("transport"))
+PY
+)
+[ "$luz" = hwbinder ] || pe="$pe manifest:light=$luz"
+[ -z "$pe" ] && ok "tecla power: apaga sem fade e luz em processo proprio" || falha "tecla power:$pe"
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then

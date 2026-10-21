@@ -79,9 +79,12 @@
             <instance>default</instance>
         </interface>
     </hal>
+    <!-- Luz em processo proprio: passthrough, o ILight::getService() de cada setLight do
+         LightsService abria o lights.mrvl de novo (as 8 luzes) e passava de 50 ms
+         ("Excessive delay setting light"; test-tree 6ai) -->
     <hal format="hidl">
         <name>android.hardware.light</name>
-        <transport arch="32">passthrough</transport>
+        <transport>hwbinder</transport>
         <version>2.0</version>
         <interface>
             <name>ILight</name>

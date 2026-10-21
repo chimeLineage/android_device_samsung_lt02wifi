@@ -49,3 +49,8 @@ persist.adb.nonblocking_ffs=0
 # kernels (< 3.18) will not have aio support for ffs"): no 17.1 #9 o adbd ficou em "aio: got error
 # submitting read: Invalid argument" e o PC nao enumerou o tablet.
 sys.usb.ffs.aio_compat=1
+
+# Apagar a tela sem o fade (ColorFade): o contexto EGL, o screenshot e os 400 ms da animacao punham 690 a
+# 730 ms entre soltar o power e o painel apagar (tecla-power.sh, 21/10). Lida pelo DisplayPowerController
+# com patches/frameworks_base/0001 (o config_displayColorFadeDisabled do Android 12). test-tree.sh 6ai.
+ro.config.display_color_fade_disabled=true
