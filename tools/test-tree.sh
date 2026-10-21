@@ -632,7 +632,8 @@ fi
 
 # 6ag. Kernel 6.6. (a) O fstab da raiz (segundo estagio) e o da ramdisk com cada particao pelo numero
 #      que o 3.4 e o 6.6 dao a ela (tabela de boot66/emmc-34-twrp.txt, igual no D7): fora o caminho,
-#      linha a linha igual, e nenhum nome do 3.4 sobra fora de comentario. (b) O kernel66.rc so age com
+#      linha a linha igual, e nenhum nome do 3.4 sobra fora de comentario; sem journal_async_commit,
+#      que o ext4 do 6.6 recusa com data=ordered. (b) O kernel66.rc so age com
 #      androidboot.lt02_kernel=6.6, cria o ffs.adb antes de montar o functionfs, aponta o ci_hdrc.0 e
 #      liga o configfs; o device.mk instala os dois.
 F1=$DEV/rootdir/fstab.pxa988; F2=$DEV/rootdir/fstab.pxa988.system; RC=$DEV/configs/kernel66/kernel66.rc
@@ -651,6 +652,7 @@ print(' '.join(erros))
 PY
 )
 grep -v '^#' "$F2" | grep -q 'sdhci-pxav3\.2' && pe="$pe nome-do-3.4-no-fstab-da-raiz"
+grep -v '^#' "$F1" "$F2" | grep -q journal_async_commit && pe="$pe journal_async_commit"
 grep -q '^    \$(LOCAL_PATH)/rootdir/fstab.pxa988.system:root/fstab.pxa988 \\$' "$DEV/device.mk" || pe="$pe device.mk:raiz"
 grep -q '^    \$(LOCAL_PATH)/rootdir/fstab.pxa988:\$(TARGET_COPY_OUT_RAMDISK)/fstab.pxa988$' "$DEV/device.mk" || pe="$pe device.mk:ramdisk"
 grep -qx 'PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66.rc:system/etc/init/kernel66.rc' "$DEV/device.mk" \

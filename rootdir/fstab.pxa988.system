@@ -6,11 +6,13 @@
 # mount_all pulava /cache, /data e /efs (U1 de 21/10). O primeiro estagio precisa dos nomes
 # by-name (ele procura a particao pelo PARTNAME), entao a ramdisk segue com o outro arquivo.
 # tools/test-tree.sh 6ag confere que os dois arquivos so diferem no caminho.
+# Sem journal_async_commit no /cache e no /efs: o ext4 do 6.6 recusa a opcao com data=ordered ("can't
+# mount with journal_async_commit in data=ordered mode", U1 de 21/10) e no 3.4 ela so adiantava o commit.
 # <src>                                              <mnt_point>  <type>  <mnt_flags and options>                                          <fs_mgr_flags>
 /dev/block/mmcblk0p14                                /system      ext4    ro,noatime                                                       wait,first_stage_mount
-/dev/block/mmcblk0p15                                /cache       ext4    noatime,nosuid,nodev,journal_async_commit,errors=panic          wait,check
+/dev/block/mmcblk0p15                                /cache       ext4    noatime,nosuid,nodev,errors=panic                               wait,check
 /dev/block/mmcblk0p17                                /data        ext4    noatime,nosuid,nodev,discard,noauto_da_alloc,errors=panic       wait,check,encryptable=footer,length=-16384
-/dev/block/mmcblk0p6                                 /efs         ext4    noatime,nosuid,nodev,journal_async_commit,errors=panic          wait,check
+/dev/block/mmcblk0p6                                 /efs         ext4    noatime,nosuid,nodev,errors=panic                               wait,check
 /dev/block/mmcblk0p9                                 /boot        emmc    defaults                                                         defaults
 /dev/block/mmcblk0p10                                /recovery    emmc    defaults                                                         defaults
 
