@@ -23,3 +23,15 @@ on fs && property:ro.boot.lt02_kernel=6.6
 
 on boot && property:ro.boot.lt02_kernel=6.6
     setprop sys.usb.configfs 1
+
+# Graficos abertos: o GC1000 pelo etnaviv. Mesa (libGLES_mesa, etnaviv_dri.so no renderD128), gralloc
+# minigbm com o backend etnaviv e drm_hwcomposer na tela do simpledrm. Sem estas props o 3.4 segue nos
+# blobs da Marvell (libEGL_MRVL, gralloc.mrvl pelo ro.board.platform, HWC2OnFbAdapter). O etnaviv e o
+# simpledrm disputam os numeros dos cards, entao o HWC recebe o card do simple-framebuffer pelo sysfs.
+on early-init && property:ro.boot.lt02_kernel=6.6
+    setprop ro.hardware.egl mesa
+    setprop ro.hardware.gralloc minigbm
+    setprop ro.hardware.hwcomposer drm_minigbm
+
+on early-boot && property:ro.boot.lt02_kernel=6.6
+    exec - root root -- /system/bin/sh /system/etc/kernel66-hwc-card.sh

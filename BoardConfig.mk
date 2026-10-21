@@ -68,6 +68,9 @@ TARGET_LD_SHIM_LIBS := /system/lib/hw/audio.primary.mrvl.so|libshim_audio.so:/sy
 # Gráficos (Vivante GC1000, blobs libEGL/libGLES*_MRVL)
 USE_OPENGL_RENDERER := true
 NUM_FRAMEBUFFER_SURFACE_BUFFERS := 3
+# Kernel 6.6: o mesmo GC1000 pelo etnaviv, com o Mesa (libGLES_mesa + etnaviv_dri.so); o 3.4 segue
+# nos blobs. Quem escolhe e o configs/kernel66/kernel66.rc (ro.hardware.egl/gralloc/hwcomposer)
+BOARD_GPU_DRIVERS := etnaviv
 
 # Audio: politica em XML (configs/audio_policy_configuration.xml); o 10 recusa o .conf
 USE_XML_AUDIO_POLICY_CONF := 1

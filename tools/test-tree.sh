@@ -666,6 +666,25 @@ grep -qx '    setprop sys.usb.configfs 1' "$RC" || pe="$pe rc:configfs"
 [ -z "$pe" ] && ok "kernel 6.6: fstab da raiz pelo numero da particao e adb pelo configfs so com lt02_kernel=6.6" \
     || falha "kernel 6.6:$pe"
 
+# 6ah. Graficos abertos no kernel 6.6: o Mesa com o etnaviv (BOARD_GPU_DRIVERS), os tres modulos no
+#      device.mk, o patch do backend etnaviv do minigbm, as tres props so com lt02_kernel=6.6 e o
+#      script que acha o card do simpledrm instalado e chamado (testado em test-kernel66-hwc-card.sh).
+pe=""
+grep -qx 'BOARD_GPU_DRIVERS := etnaviv' "$DEV/BoardConfig.mk" || pe="$pe BoardConfig:BOARD_GPU_DRIVERS"
+for m in libGLES_mesa gralloc.minigbm hwcomposer.drm_minigbm; do
+    grep -q "^    $m\( \\\\\)\?$" "$DEV/device.mk" || pe="$pe device.mk:$m"
+done
+[ -f "$DEV/patches/external_minigbm/0001-backend-etnaviv.patch" ] || pe="$pe patch-minigbm"
+for p in "ro.hardware.egl mesa" "ro.hardware.gralloc minigbm" "ro.hardware.hwcomposer drm_minigbm"; do
+    grep -qx "    setprop $p" "$RC" || pe="$pe rc:$p"
+done
+grep -qx '    exec - root root -- /system/bin/sh /system/etc/kernel66-hwc-card.sh' "$RC" || pe="$pe rc:hwc-card"
+grep -qx 'PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66-hwc-card.sh:system/etc/kernel66-hwc-card.sh' \
+    "$DEV/device.mk" || pe="$pe device.mk:hwc-card"
+[ "$(grep -c '^on ' "$RC")" = "$(grep -c '^on .* && property:ro.boot.lt02_kernel=6.6$' "$RC")" ] || pe="$pe rc:acao-sem-guarda"
+[ -z "$pe" ] && ok "kernel 6.6: Mesa etnaviv, minigbm e drm_hwcomposer so com lt02_kernel=6.6" \
+    || falha "graficos do 6.6:$pe"
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
