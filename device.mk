@@ -17,9 +17,10 @@ PRODUCT_AAPT_PREF_CONFIG := mdpi
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/fstab.pxa988:$(TARGET_COPY_OUT_RAMDISK)/fstab.pxa988
 
-# Raiz (no 10 vai dentro do system.img)
+# Raiz (no 10 vai dentro do system.img). O fstab da raiz e o do segundo estagio: particoes pelo
+# numero, que valem com o 3.4 e com o 6.6 (rootdir/fstab.pxa988.system, test-tree 6ag)
 PRODUCT_COPY_FILES += \
-    $(LOCAL_PATH)/rootdir/fstab.pxa988:root/fstab.pxa988 \
+    $(LOCAL_PATH)/rootdir/fstab.pxa988.system:root/fstab.pxa988 \
     $(LOCAL_PATH)/rootdir/init.pxa988.rc:root/init.pxa988.rc \
     $(LOCAL_PATH)/rootdir/init.pxa988.usb.rc:root/init.pxa988.usb.rc \
     $(LOCAL_PATH)/rootdir/ueventd.pxa988.rc:root/ueventd.pxa988.rc
@@ -127,3 +128,6 @@ PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/debug/adb-root.rc:system/etc/init/ad
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/debug/bootlog.rc:system/etc/init/bootlog.rc
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/debug/bootwatch.sh:system/etc/bootwatch.sh
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/wifimac.sh:system/etc/wifimac.sh
+
+# Kernel 6.6 (androidboot.lt02_kernel=6.6): adb pelo configfs; inerte com o 3.4 (test-tree 6ag)
+PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66.rc:system/etc/init/kernel66.rc

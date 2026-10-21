@@ -630,6 +630,40 @@ else
     ok "sem console no UART do PXA"
 fi
 
+# 6ag. Kernel 6.6. (a) O fstab da raiz (segundo estagio) e o da ramdisk com cada particao pelo numero
+#      que o 3.4 e o 6.6 dao a ela (tabela de boot66/emmc-34-twrp.txt, igual no D7): fora o caminho,
+#      linha a linha igual, e nenhum nome do 3.4 sobra fora de comentario. (b) O kernel66.rc so age com
+#      androidboot.lt02_kernel=6.6, cria o ffs.adb antes de montar o functionfs, aponta o ci_hdrc.0 e
+#      liga o configfs; o device.mk instala os dois.
+F1=$DEV/rootdir/fstab.pxa988; F2=$DEV/rootdir/fstab.pxa988.system; RC=$DEV/configs/kernel66/kernel66.rc
+pe=$(python3 -I - "$F1" "$F2" <<'PY'
+import re, sys
+mapa = {'SYSTEM': 14, 'CACHE': 15, 'USER': 17, 'EFS': 6, 'KERNEL': 9, 'RECOVERY': 10}
+corpo = lambda p: [l.split() for l in open(p) if l.strip() and not l.startswith('#')]
+a, b = corpo(sys.argv[1]), corpo(sys.argv[2])
+erros = [] if len(a) == len(b) else [f'{len(a)} x {len(b)} entradas']
+for x, y in zip(a, b):
+    m = re.fullmatch(r'/dev/block/platform/sdhci-pxav3\.2/by-name/(\w+)', x[0])
+    esperado = f'/dev/block/mmcblk0p{mapa[m.group(1)]}' if m else x[0]
+    if [esperado] + x[1:] != y:
+        erros.append(f'{x[1]}: {y[0]}, esperado {esperado}')
+print(' '.join(erros))
+PY
+)
+grep -v '^#' "$F2" | grep -q 'sdhci-pxav3\.2' && pe="$pe nome-do-3.4-no-fstab-da-raiz"
+grep -q '^    \$(LOCAL_PATH)/rootdir/fstab.pxa988.system:root/fstab.pxa988 \\$' "$DEV/device.mk" || pe="$pe device.mk:raiz"
+grep -q '^    \$(LOCAL_PATH)/rootdir/fstab.pxa988:\$(TARGET_COPY_OUT_RAMDISK)/fstab.pxa988$' "$DEV/device.mk" || pe="$pe device.mk:ramdisk"
+grep -qx 'PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66.rc:system/etc/init/kernel66.rc' "$DEV/device.mk" \
+    || pe="$pe device.mk:kernel66.rc"
+[ "$(grep -c '^on ' "$RC")" = "$(grep -c '^on .* && property:ro.boot.lt02_kernel=6.6$' "$RC")" ] || pe="$pe rc:acao-sem-guarda"
+nf=$(grep -n 'mkdir /config/usb_gadget/g1/functions/ffs.adb' "$RC" | cut -d: -f1)
+nm=$(grep -n 'mount functionfs adb /dev/usb-ffs/adb' "$RC" | cut -d: -f1)
+[ -n "$nf" ] && [ -n "$nm" ] && [ "$nf" -lt "$nm" ] || pe="$pe rc:ffs.adb-antes-do-mount"
+grep -qx '    setprop sys.usb.controller ci_hdrc.0' "$RC" || pe="$pe rc:controller"
+grep -qx '    setprop sys.usb.configfs 1' "$RC" || pe="$pe rc:configfs"
+[ -z "$pe" ] && ok "kernel 6.6: fstab da raiz pelo numero da particao e adb pelo configfs so com lt02_kernel=6.6" \
+    || falha "kernel 6.6:$pe"
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then

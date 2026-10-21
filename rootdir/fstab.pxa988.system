@@ -1,0 +1,23 @@
+# fstab do SM-T210 (lt02wifi) que vai na raiz do system.img, lido pelo mount_all do segundo estagio
+# (init.pxa988.rc). Mesmas entradas do rootdir/fstab.pxa988 (o da ramdisk), com a particao pelo
+# numero: o /dev/block/mmcblk0pN existe com o kernel 3.4 e com o 6.6, e a tabela e a mesma nos dois
+# (boot66/emmc-34-twrp.txt, compara-particoes do D7). O nome de plataforma do 3.4
+# (sdhci-pxav3.2) nao existe no 6.6, onde o host e o no soc/d4200000.axi/d4281000.mmc do DT, e o
+# mount_all pulava /cache, /data e /efs (U1 de 21/10). O primeiro estagio precisa dos nomes
+# by-name (ele procura a particao pelo PARTNAME), entao a ramdisk segue com o outro arquivo.
+# tools/test-tree.sh 6ag confere que os dois arquivos so diferem no caminho.
+# <src>                                              <mnt_point>  <type>  <mnt_flags and options>                                          <fs_mgr_flags>
+/dev/block/mmcblk0p14                                /system      ext4    ro,noatime                                                       wait,first_stage_mount
+/dev/block/mmcblk0p15                                /cache       ext4    noatime,nosuid,nodev,journal_async_commit,errors=panic          wait,check
+/dev/block/mmcblk0p17                                /data        ext4    noatime,nosuid,nodev,discard,noauto_da_alloc,errors=panic       wait,check,encryptable=footer,length=-16384
+/dev/block/mmcblk0p6                                 /efs         ext4    noatime,nosuid,nodev,journal_async_commit,errors=panic          wait,check
+/dev/block/mmcblk0p9                                 /boot        emmc    defaults                                                         defaults
+/dev/block/mmcblk0p10                                /recovery    emmc    defaults                                                         defaults
+
+# microSD
+/devices/platform/sdhci-pxav3.0/mmc_host*            auto         auto    defaults                                                         voldmanaged=sdcard1:auto,encryptable=userdata
+
+# zram (o stock usa 350 MB). max_comp_streams=-1: o fs_mgr do 10 escreve max_comp_streams quando o
+# valor e >= 0 (padrao 0) e o zram do 3.4 nao tem o arquivo; sem isto ele pula o swap inteiro (17.1 #12,
+# /proc/swaps vazio). test-tree.sh 6ae.
+/dev/block/zram0                                     none         swap    defaults                                                         zramsize=367001600,max_comp_streams=-1
