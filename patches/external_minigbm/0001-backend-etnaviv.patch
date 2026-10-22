@@ -74,10 +74,10 @@ index d27e845..72eb3bf 100644
  /* Map flags */
 diff --git a/etnaviv.c b/etnaviv.c
 new file mode 100644
-index 0000000..fef39b1
+index 0000000..6b73a07
 --- /dev/null
 +++ b/etnaviv.c
-@@ -0,0 +1,284 @@
+@@ -0,0 +1,294 @@
 +/*
 + * Copyright 2026 The LineageOS Project
 + * Use of this source code is governed by a BSD-style license that can be
@@ -98,8 +98,10 @@ index 0000000..fef39b1
 + * - else (simpledrm, which copies the frame with the CPU) it is a cached
 + *   etnaviv object: ARMv7 reads write-combined memory uncached. The kernel
 + *   syncs the caches around the importer's CPU access
-+ *   (etnaviv_gem_dmabuf_begin_cpu_access()); mappings here go through
-+ *   CPU_PREP and CPU_FINI.
++ *   (etnaviv_gem_dmabuf_begin_cpu_access()).
++ *
++ * Every mapping here goes through CPU_PREP and CPU_FINI, which wait for the
++ * GPU's work on the buffer.
 + */
 +
 +#include <drm/etnaviv_drm.h>
@@ -154,6 +156,15 @@ index 0000000..fef39b1
 +		version = drmGetVersion(fd);
 +		if (version && !strcmp(version->name, scanout_driver)) {
 +			drmFreeVersion(version);
++			/*
++			 * The first open of a primary node becomes DRM master: with no
++			 * composer fd open yet (a composer restart) the allocator would
++			 * keep it, and every atomic commit of the composer would fail with
++			 * EACCES. CREATE_DUMB needs no master. EINVAL: it was not master.
++			 */
++			if (drmDropMaster(fd) && errno != EINVAL)
++				drv_log("etnaviv: dropping DRM master on %s failed: %s\n", path,
++					strerror(errno));
 +			drv_log("etnaviv: composition target on %s (%s)\n", path, scanout_driver);
 +			return fd;
 +		}
@@ -292,15 +303,17 @@ index 0000000..fef39b1
 +		    gem_info.offset);
 +}
 +
-+/* the CPU's view of a cached object, synced with the GPU's (cached objects only) */
++/*
++ * The CPU's view of the object, after the GPU's work on it: every buffer, as
++ * CPU_PREP waits for the GPU's implicit fences even where no cache needs
++ * syncing (etnaviv_gem_cpu_prep()), and a buffer the GPU wrote without a fence
++ * would be read half drawn. The kernel syncs caches for cached objects only.
++ */
 +static int etnaviv_bo_invalidate(struct bo *bo, struct mapping *mapping)
 +{
 +	struct drm_etnaviv_gem_cpu_prep prep;
 +	struct timespec now;
 +	int ret;
-+
-+	if (!(bo->use_flags & BO_USE_FRAMEBUFFER))
-+		return 0;
 +
 +	/* the timeout is an absolute CLOCK_MONOTONIC time */
 +	clock_gettime(CLOCK_MONOTONIC, &now);
@@ -322,9 +335,6 @@ index 0000000..fef39b1
 +{
 +	struct drm_etnaviv_gem_cpu_fini fini;
 +	int ret;
-+
-+	if (!(bo->use_flags & BO_USE_FRAMEBUFFER))
-+		return 0;
 +
 +	memset(&fini, 0, sizeof(fini));
 +	fini.handle = bo->handles[0].u32;
