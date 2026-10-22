@@ -10,8 +10,10 @@
 #
 # uso: tools/instalar-modulos-twrp.sh <copia> <caminho no system>[=<origem>]...
 #      caminho no system como no out: system/lib/egl/libGLES_mesa.so -> /system/lib/egl/... do
-#      tablet (o system.img traz a raiz; /system/... e /mnt/s/system/...); =<origem> grava outro
-#      arquivo do host no lugar do out (um rc do device que so o build do zip copiaria)
+#      tablet (o system.img traz a raiz; /system/... e /mnt/s/system/...); root/<arquivo> e a raiz
+#      dessa imagem, o / do tablet (root/ueventd.pxa988.rc -> /mnt/s/ueventd.pxa988.rc, o out o
+#      guarda em root/); =<origem> grava outro arquivo do host no lugar do out (um rc do device
+#      que so o build do zip copiaria)
 #   env: OUT (padrao out/target/product/lt02wifi da arvore), SERIAL (padrao 4100dca096e1a000)
 set -u
 DEV=$(cd "$(dirname "$0")/.." && pwd)
@@ -27,7 +29,7 @@ shift
 origem() { case $1 in *=*) echo "${1#*=}" ;; *) echo "$OUT/$1" ;; esac; }
 for a in "$@"; do
     c=${a%%=*}; o=$(origem "$a")
-    case $c in system/*) ;; *) echo "caminho fora do system: $c"; exit 2 ;; esac
+    case $c in system/*|root/?*) ;; *) echo "caminho fora do system: $c"; exit 2 ;; esac
     [ -e "$o" ] || [ -L "$o" ] || { echo "nao existe: $o"; exit 2; }
 done
 mkdir -p "$COPIA"
@@ -37,7 +39,7 @@ r=$(sh_remoto 'mkdir -p /mnt/s; grep -q " /mnt/s " /proc/mounts || mount -t ext4
 falhas=0; feitos=""
 for a in "$@"; do
     c=${a%%=*}; o=$(origem "$a")
-    alvo=/mnt/s/$c
+    case $c in root/*) alvo=/mnt/s/${c#root/} ;; *) alvo=/mnt/s/$c ;; esac
     dir=$(dirname "$alvo")
     antes=$(sh_remoto "if [ -L '$alvo' ]; then echo LINK; elif [ -f '$alvo' ]; then sha256sum '$alvo' | cut -c1-12; else echo NOVO; fi")
     case $antes in
