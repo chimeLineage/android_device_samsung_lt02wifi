@@ -7,6 +7,8 @@ import /init.pxa988.usb.rc
 
 on early-init
     mkdir /efs 0771 radio system
+    # amostragem do ondemand (abaixo): o kernel66.rc troca no 6.6
+    setprop vendor.lt02.ondemand_us 10000
 
 on init
     mkdir /preload 0771 system system
@@ -122,10 +124,13 @@ on boot
 # CPU em ondemand com amostragem de 10 ms depois do boot, como o BootComplete do powerpolicy.pxa988.xml
 # do stock. O kernel sobe em userspace na frequencia maxima (CONFIG_CPU_FREQ_DEFAULT_GOV_USERSPACE) e
 # no stock quem trocava era o HAL de energia da Marvell, que saiu no 17.1 (derrubava o system_server):
-# sem isto a CPU ficava em 1205 MHz o tempo todo e o SoC a 80 graus (trip passivo em 85). test-tree.sh 6af.
+# sem isto a CPU ficava em 1205 MHz o tempo todo e o SoC a 80 graus (trip passivo em 85). O 6.6 sobe em
+# performance (1205 MHz) e troca aqui tambem, mas o ondemand dele recusa menos de 2 ticks (HZ=100: 20 ms;
+# com 10 ms o sysfs da EINVAL, 22/10), por isso a amostragem vem de vendor.lt02.ondemand_us, que o
+# kernel66.rc poe em 20000. test-tree.sh 6af.
 on property:sys.boot_completed=1
     write /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor ondemand
-    write /sys/devices/system/cpu/cpufreq/ondemand/sampling_rate 10000
+    write /sys/devices/system/cpu/cpufreq/ondemand/sampling_rate ${vendor.lt02.ondemand_us}
 
 # MAC do Wi-Fi no wlan0 a partir do /efs/wifi/.mac.info: o chip sobe com o padrao da Marvell, porque o
 # MarvellWirelessDaemon nao passa mais o init_cfg ao driver embutido. Espera o wlan0 do rfkill acima e

@@ -275,12 +275,20 @@ void testDeviceConf66(const std::string& path) {
         mkdir(dir.c_str(), 0755);
     }
     put(dir + "/inhibited", "0");
+    dir = fake;
+    for (const char* part : {"/sys", "/devices", "/system", "/cpu", "/cpu0", "/cpufreq"}) {
+        dir += part;
+        mkdir(dir.c_str(), 0755);
+    }
+    put(dir + "/scaling_min_freq", "312000");
     std::string error;
     auto b = PowerBoost::load(path, fake, true, &error);
     check(b != nullptr, "powerboost-6.6.conf do device passa no parser" + (b ? "" : ": " + error));
     if (b) {
-        check(b->nodeCount() == 0 && b->screenNodeCount() == 1,
-              "powerboost-6.6.conf: so o no de tela do touch");
+        check(b->nodeCount() == 1 && b->screenNodeCount() == 1 &&
+                  b->dump().find("no /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq 312000 1205000") !=
+                      std::string::npos,
+              "powerboost-6.6.conf: o minimo da CPU e o no de tela do touch");
     }
 }
 

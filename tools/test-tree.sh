@@ -592,6 +592,8 @@ fi
 # 6af. CPU sai do userspace depois do boot: o kernel sobe no governor padrao do defconfig e no stock quem
 #      trocava pra ondemand era o HAL de energia da Marvell, que saiu (17.1 #12: 1205 MHz fixos, SoC a
 #      80 graus). Com padrao userspace ou performance, o init tem que pedir o ondemand no boot_completed.
+#      A amostragem vem de vendor.lt02.ondemand_us: 10 ms no 3.4 (o stock) e, pelo kernel66.rc, pelo
+#      menos 20 ms no 6.6, cujo ondemand recusa menos de 2 ticks (HZ=100; EINVAL com 10 ms em 22/10).
 if grep -qxE 'CONFIG_CPU_FREQ_DEFAULT_GOV_(USERSPACE|PERFORMANCE)=y' "$KDEF_GOV" 2>/dev/null; then
     if awk '/^on property:sys.boot_completed=1$/{b=1; next} /^on |^service /{b=0} b && /write \/sys\/devices\/system\/cpu\/cpu0\/cpufreq\/scaling_governor ondemand/{f=1} END{exit !f}' "$DEV/rootdir/init.pxa988.rc"; then
         ok "CPU em ondemand no boot_completed (o defconfig sobe em $(sed -n 's/^CONFIG_CPU_FREQ_DEFAULT_GOV_\(USERSPACE\|PERFORMANCE\)=y$/\1/p' "$KDEF_GOV"))"
@@ -600,6 +602,14 @@ if grep -qxE 'CONFIG_CPU_FREQ_DEFAULT_GOV_(USERSPACE|PERFORMANCE)=y' "$KDEF_GOV"
     fi
 else
     ok "governor padrao do defconfig ja escala sozinho"
+fi
+am=$(awk '/^on property:sys.boot_completed=1$/{b=1; next} /^on |^service /{b=0} b && $1 == "write" && $2 ~ /ondemand\/sampling_rate$/ {print $3}' "$DEV/rootdir/init.pxa988.rc")
+a34=$(awk '/^on early-init$/{b=1; next} /^on |^service /{b=0} b && $1 == "setprop" && $2 == "vendor.lt02.ondemand_us" {print $3}' "$DEV/rootdir/init.pxa988.rc")
+a66=$(awk '/^on early-init && property:ro.boot.lt02_kernel=6.6$/{b=1; next} /^on |^service /{b=0} b && $1 == "setprop" && $2 == "vendor.lt02.ondemand_us" {print $3}' "$DEV/configs/kernel66/kernel66.rc")
+if [ "$am" = '${vendor.lt02.ondemand_us}' ] && [ "$a34" = 10000 ] && [ -n "$a66" ] && [ "$a66" -ge 20000 ] 2>/dev/null; then
+    ok "amostragem do ondemand por kernel: 3.4 $a34 us, 6.6 $a66 us"
+else
+    falha "amostragem do ondemand: write '$am', early-init do init.pxa988.rc '$a34' (quer 10000), kernel66.rc '$a66' (quer >= 20000)"
 fi
 
 # 6ag. O resumo das medidas de desempenho (tools/medir_quadros.py) passa no teste de host

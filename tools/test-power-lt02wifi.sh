@@ -1,8 +1,8 @@
 #!/bin/bash
 # Gate test do HAL de energia (power/): compila o PowerBoost de verdade no host, com AddressSanitizer
 # e UBSan, e roda o tools/test-power-lt02wifi.cpp (sysfs falso, relogio na mao, politica do device).
-# Confere tambem que cada no do powerboost.conf tem chown system no init.pxa988.rc: o HAL roda como
-# system e um no sem chown so falharia no tablet.
+# Confere tambem que cada no do powerboost.conf e do powerboost-6.6.conf tem chown system no
+# init.pxa988.rc: o HAL roda como system e um no sem chown so falharia no tablet.
 # uso: tools/test-power-lt02wifi.sh
 DEV=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
@@ -16,10 +16,10 @@ else
 fi
 
 sem_chown=""
-for no in $(awk '$1 == "no" {print $2}' "$DEV/power/powerboost.conf"); do
+for no in $(awk '$1 == "no" {print $2}' "$DEV/power/powerboost.conf" "$DEV/power/powerboost-6.6.conf"); do
     grep -qE "^[[:space:]]*chown system [a-z]+ $no\$" "$DEV/rootdir/init.pxa988.rc" || sem_chown="$sem_chown $no"
 done
-[ -z "$sem_chown" ] && echo "ok    todo no do powerboost.conf tem chown system no init.pxa988.rc" \
+[ -z "$sem_chown" ] && echo "ok    todo no das duas politicas tem chown system no init.pxa988.rc" \
     || { echo "FALHA sem chown system no init.pxa988.rc:$sem_chown"; falhas=$((falhas + 1)); }
 
 # Os nos de tela do 6.6 sao do sysfs de verdade com glob: o ueventd.pxa988.rc tem que dar a escrita ao

@@ -29,6 +29,9 @@ on boot && property:ro.boot.lt02_kernel=6.6
 # blobs da Marvell (libEGL_MRVL, gralloc.mrvl pelo ro.board.platform, HWC2OnFbAdapter). O etnaviv e o
 # simpledrm disputam os numeros dos cards, entao o HWC recebe o card do simple-framebuffer pelo sysfs.
 on early-init && property:ro.boot.lt02_kernel=6.6
+    # o ondemand do 6.6 amostra no minimo a cada 2 ticks (HZ=100): o init.pxa988.rc escreve isto no
+    # boot_completed (com os 10 ms do 3.4 o sysfs da EINVAL). test-tree.sh 6af
+    setprop vendor.lt02.ondemand_us 20000
     # sem driver de entrada ainda (touch e teclas), o ueventd nao cria o /dev/input e o EventHub do
     # system_server aborta ("Could not register INotify for /dev/input", U1 de 21/10)
     mkdir /dev/input 0755 root root
