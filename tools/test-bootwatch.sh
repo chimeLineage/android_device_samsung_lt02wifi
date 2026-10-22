@@ -20,7 +20,11 @@ X
 cat > "$T/bin/getprop" <<'X'
 #!/bin/bash
 n=$(cat "$ESTADO/n")
-case $CENARIO in fecha|lixo) [ $n -ge 3 ] && echo 1 ;; esac
+g=$(( $(cat "$ESTADO/g" 2>/dev/null || echo 0) + 1 )); echo $g > "$ESTADO/g"
+case $CENARIO in
+    fecha|lixo) [ $n -ge 3 ] && echo 1 ;;
+    logo) [ $g -ge 5 ] && echo 1 ;;   # fecha 8 s depois da primeira amostra do zygote
+esac
 exit 0
 X
 # O setprop anota quantos arquivos a foto ja tinha e o contador de boots: os dois tem que
@@ -66,6 +70,7 @@ mkdir -p "$T/usb" "$T/ffs"; : > "$T/ffs/ep0"
 echo mtp,adb > "$T/usb/functions"; echo 1 > "$T/usb/enable"; echo CONFIGURED > "$T/usb/state"; echo 18d1 > "$T/usb/idVendor"
 R="sys.powerctl reboot,recovery fotos=7 cont=0"
 roda fecha  ""  3  ""                     1 ""   # boot fecha: sem reboot nem foto, contador apagado
+roda logo   ""  1  ""                     1 ""   # fecha entre duas amostras: visto em 2 s, nao na proxima
 roda loop   "$R" 6  "trocas=5 amostras=6"  1 0    # 2o boot sem fechar: amostra; pid muda: 5 trocas em 6
 roda parado "$R" 40 "trocas=0 amostras=40" "" 0   # pid fixo, nunca fecha: teto de 40
 roda rapido "$R" 0  "boots=3"              2 0    # 3o boot seguido sem fechar: direto, sem amostrar

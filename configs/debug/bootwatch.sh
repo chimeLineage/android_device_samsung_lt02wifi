@@ -1,7 +1,8 @@
 #!/system/bin/sh
 # Bring-up do 15.1: boot em loop volta sozinho pro TWRP. O reboot suave guarda o
 # last_kmsg; o reset por botao, nao. Loop = o zygote trocou de pid 5 vezes.
-# Teto de 20 min pro primeiro boot, que compila o framework inteiro.
+# Teto de 20 min pro primeiro boot, que compila o framework inteiro. O boot fechado e olhado a
+# cada 2 s, o zygote a cada 30.
 # Reboot em loop rapido (um panic que volta pro sistema, um reboot comum) nao chega
 # nos 2,5 min do loop do zygote: CONT conta os boots que nao fecharam, e o terceiro
 # seguido vai direto pro recovery. Zera no boot fechado e antes do reboot pro recovery,
@@ -27,20 +28,30 @@ sync
 if [ $boots -ge 3 ]; then
     motivo="boots=$boots"
 else
+    # O boot fechado e olhado a cada 2 s: olhado a cada 30, um reboot logo depois dele contava
+    # como boot que nao fechou, e o terceiro seguido ia pro recovery (ciclos de boot do 6.6,
+    # 22/10). O zygote segue amostrado a cada 30 s, 40 amostras no teto.
     trocas=0
     antes=""
-    for i in $(seq 1 40); do
+    amostras=0
+    t=0
+    while :; do
         if [ "$(getprop sys.boot_completed)" = 1 ]; then
             rm -f "$CONT"
             exit 0
         fi
-        agora=$(pidof zygote)
-        [ -n "$antes" ] && [ "$agora" != "$antes" ] && trocas=$((trocas + 1))
-        antes=$agora
-        [ $trocas -ge 5 ] && break
-        sleep 30
+        if [ $((t % 15)) = 0 ]; then
+            [ $amostras -ge 40 ] && break
+            agora=$(pidof zygote)
+            amostras=$((amostras + 1))
+            [ -n "$antes" ] && [ "$agora" != "$antes" ] && trocas=$((trocas + 1))
+            antes=$agora
+            [ $trocas -ge 5 ] && break
+        fi
+        t=$((t + 1))
+        sleep 2
     done
-    motivo="trocas=$trocas amostras=$i"
+    motivo="trocas=$trocas amostras=$amostras"
 fi
 log -p e -t bootwatch "boot nao fechou ($motivo), indo pro recovery"
 mkdir -p "$DIR"
