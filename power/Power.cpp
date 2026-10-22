@@ -13,6 +13,7 @@
 #include <errno.h>
 #include <log/log.h>
 #include <string.h>
+#include <sys/system_properties.h>
 #include <unistd.h>
 
 #include <chrono>
@@ -40,6 +41,14 @@ using lt02wifi::PowerBoost;
 namespace {
 
 constexpr char kConf[] = "/vendor/etc/powerboost.conf";
+// O kernel 6.6 nao tem os nos do 3.4 (stand-hotplug, galcore, devfreq-ddr): a politica dele
+constexpr char kConf66[] = "/vendor/etc/powerboost-6.6.conf";
+
+const char* confPath() {
+    char kernel[PROP_VALUE_MAX] = "";
+    __system_property_get("ro.boot.lt02_kernel", kernel);
+    return strcmp(kernel, "6.6") ? kConf : kConf66;
+}
 
 int64_t nowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -142,11 +151,13 @@ class Power : public IPower {
 
 int main() {
     std::string error;
-    std::unique_ptr<PowerBoost> boost = PowerBoost::load(kConf, "", true, &error);
+    const char* conf = confPath();
+    std::unique_ptr<PowerBoost> boost = PowerBoost::load(conf, "", true, &error);
     if (boost) {
         boost->restoreNormal();
-        ALOGI("%zu nos, interacao %d ms, abertura ate %d ms", boost->nodeCount(),
-              boost->interactionMs(), boost->launchMs());
+        ALOGI("%s: %zu nos, %zu de tela, interacao %d ms, abertura ate %d ms", conf,
+              boost->nodeCount(), boost->screenNodeCount(), boost->interactionMs(),
+              boost->launchMs());
     } else {
         ALOGE("politica recusada, o HAL sobe sem empurrao: %s", error.c_str());
     }

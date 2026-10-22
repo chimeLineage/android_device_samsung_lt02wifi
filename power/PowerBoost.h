@@ -12,9 +12,14 @@
  * Politica (uma diretiva por linha, # comenta):
  *   no <caminho absoluto> <normal|-> <empurrao>   escrito na ordem do arquivo ao empurrar e na
  *                                                 ordem inversa ao voltar; "-" nao escreve na volta
+ *   tela <caminho absoluto> <ligada> <apagada>    escrito quando a tela liga ou apaga (so na
+ *                                                 troca; o fim de um empurrao nao mexe nele)
  *   interacao_ms <n>   quanto dura o empurrao de uma dica de interacao sem duracao
  *   abertura_ms <n>    teto do empurrao de abertura de app, se o fim nao chegar
- * Diretiva desconhecida, numero torto, caminho relativo ou repetido: load() recusa com a linha.
+ * Um caminho pode ter "*" (o numero de um input muda com a ordem do probe): no load ele tem que
+ * casar com exatamente um no.
+ * Diretiva desconhecida, numero torto, caminho relativo, repetido ou glob que nao casa com um no
+ * so: load() recusa com a linha.
  */
 #pragma once
 
@@ -49,6 +54,7 @@ class PowerBoost {
     int32_t interactionMs() const { return interactionMs_; }
     int32_t launchMs() const { return launchMs_; }
     size_t nodeCount() const { return nodes_.size(); }
+    size_t screenNodeCount() const { return screenNodes_.size(); }
     std::string dump() const;
 
     // Testes: cada escrita feita (as que acham o valor ja no no nao contam), com o caminho sem a raiz
@@ -60,13 +66,19 @@ class PowerBoost {
         std::string normal;  // vazio: nao escreve na volta
         std::string boost;
     };
+    struct ScreenNode {
+        std::string path;
+        std::string on;
+        std::string off;
+    };
 
     PowerBoost() = default;
     int64_t update(int64_t nowMs);
-    void write(const Node& node, const std::string& value);
+    void write(const std::string& path, const std::string& value);
 
     std::string root_;
     std::vector<Node> nodes_;
+    std::vector<ScreenNode> screenNodes_;
     int32_t interactionMs_ = -1;
     int32_t launchMs_ = -1;
 

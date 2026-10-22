@@ -27,3 +27,11 @@ prebuilt_etc {
     src: "powerboost.conf",
     filename: "powerboost.conf",
 }
+
+// A politica do kernel 6.6 (ro.boot.lt02_kernel=6.6)
+prebuilt_etc {
+    name: "powerboost-6.6.conf.lt02wifi",
+    vendor: true,
+    src: "powerboost-6.6.conf",
+    filename: "powerboost-6.6.conf",
+}

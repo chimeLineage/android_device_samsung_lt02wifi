@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <glob.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -34,6 +35,23 @@ bool parseMs(const std::string& text, int32_t* out) {
     return *out > 0;
 }
 
+// O caminho da politica com o "*" resolvido: exatamente um no casa (sem "*", ele mesmo)
+bool resolve(const std::string& root, const std::string& path, std::string* out, std::string* why) {
+    if (path.find('*') == std::string::npos) {
+        *out = path;
+        return true;
+    }
+    glob_t g;
+    const int ret = glob((root + path).c_str(), 0, nullptr, &g);
+    const size_t n = ret == 0 ? g.gl_pathc : 0;
+    if (n == 1) *out = std::string(g.gl_pathv[0]).substr(root.size());
+    if (ret == 0) globfree(&g);
+    if (n == 1) return true;
+    *why = n == 0 ? "nenhum no casa com " + path
+                  : std::to_string(n) + " nos casam com " + path + " (tem que ser um)";
+    return false;
+}
+
 }  // namespace
 
 std::unique_ptr<PowerBoost> PowerBoost::load(const std::string& confPath, const std::string& root,
@@ -54,28 +72,41 @@ std::unique_ptr<PowerBoost> PowerBoost::load(const std::string& confPath, const 
         for (std::string s; words >> s;) w.push_back(s);
         if (w.empty()) continue;
         const std::string where = confPath + ":" + std::to_string(n) + ": ";
-        if (w[0] == "no") {
+        if (w[0] == "no" || w[0] == "tela") {
             if (w.size() != 4) {
-                *error = where + "no pede <caminho> <normal|-> <empurrao>";
+                *error = where + (w[0] == "no" ? "no pede <caminho> <normal|-> <empurrao>"
+                                               : "tela pede <caminho> <ligada> <apagada>");
                 return nullptr;
             }
             if (w[1][0] != '/') {
                 *error = where + "caminho relativo: " + w[1];
                 return nullptr;
             }
-            if (!seen.insert(w[1]).second) {
-                *error = where + "caminho repetido: " + w[1];
+            std::string path, why;
+            if (!resolve(root, w[1], &path, &why)) {
+                *error = where + why;
                 return nullptr;
             }
-            if (w[3] == "-") {
+            if (!seen.insert(path).second) {
+                *error = where + "caminho repetido: " + path;
+                return nullptr;
+            }
+            if (w[0] == "no" && w[3] == "-") {
                 *error = where + "o empurrao precisa de um valor (\"-\" so vale no normal)";
                 return nullptr;
             }
-            if (checkPaths && access((root + w[1]).c_str(), W_OK) != 0) {
-                *error = where + root + w[1] + " sem escrita: " + strerror(errno);
+            if (w[0] == "tela" && (w[2] == "-" || w[3] == "-")) {
+                *error = where + "tela precisa dos dois valores";
                 return nullptr;
             }
-            boost->nodes_.push_back({w[1], w[2] == "-" ? "" : w[2], w[3]});
+            if (checkPaths && access((root + path).c_str(), W_OK) != 0) {
+                *error = where + root + path + " sem escrita: " + strerror(errno);
+                return nullptr;
+            }
+            if (w[0] == "no")
+                boost->nodes_.push_back({path, w[2] == "-" ? "" : w[2], w[3]});
+            else
+                boost->screenNodes_.push_back({path, w[2], w[3]});
         } else if (w[0] == "interacao_ms" || w[0] == "abertura_ms") {
             int32_t* out = w[0] == "interacao_ms" ? &boost->interactionMs_ : &boost->launchMs_;
             if (w.size() != 2 || !parseMs(w[1], out)) {
@@ -87,7 +118,7 @@ std::unique_ptr<PowerBoost> PowerBoost::load(const std::string& confPath, const 
             return nullptr;
         }
     }
-    if (boost->nodes_.empty()) {
+    if (boost->nodes_.empty() && boost->screenNodes_.empty()) {
         *error = confPath + ": nenhum no";
         return nullptr;
     }
@@ -110,8 +141,8 @@ static std::string current(const std::string& path) {
     return s;
 }
 
-void PowerBoost::write(const Node& node, const std::string& value) {
-    const std::string path = root_ + node.path;
+void PowerBoost::write(const std::string& nodePath, const std::string& value) {
+    const std::string path = root_ + nodePath;
     // Valor que ja esta la nao se reescreve: no 3.4 o "1" num cpu1/online ja ligado da EINVAL
     // (_cpu_up), e o stand-hotplug costuma ter ligado a cpu1 pela carga antes da dica chegar
     if (current(path) == value) return;
@@ -123,12 +154,12 @@ void PowerBoost::write(const Node& node, const std::string& value) {
         writeFailures_++;
     }
     if (fd >= 0) close(fd);
-    if (onWrite) onWrite(node.path, value);
+    if (onWrite) onWrite(nodePath, value);
 }
 
 void PowerBoost::restoreNormal() {
     for (auto it = nodes_.rbegin(); it != nodes_.rend(); ++it) {
-        if (!it->normal.empty()) write(*it, it->normal);
+        if (!it->normal.empty()) write(it->path, it->normal);
     }
     boosted_ = false;
 }
@@ -140,7 +171,7 @@ int64_t PowerBoost::update(int64_t nowMs) {
     }
     const bool want = launching_ || nowMs < interactionUntil_;
     if (want && !boosted_) {
-        for (const auto& node : nodes_) write(node, node.boost);
+        for (const auto& node : nodes_) write(node.path, node.boost);
         boosted_ = true;
         boosts_++;
     } else if (!want && boosted_) {
@@ -176,6 +207,9 @@ int64_t PowerBoost::tick(int64_t nowMs) {
 }
 
 int64_t PowerBoost::setInteractive(bool interactive, int64_t nowMs) {
+    if (interactive != interactive_) {
+        for (const auto& node : screenNodes_) write(node.path, interactive ? node.on : node.off);
+    }
     interactive_ = interactive;
     if (!interactive) {
         // Tela apagada: nada de empurrao, nem o que estava em andamento
@@ -194,6 +228,9 @@ std::string PowerBoost::dump() const {
     for (const auto& node : nodes_) {
         out << "no " << node.path << " " << (node.normal.empty() ? "-" : node.normal) << " "
             << node.boost << "\n";
+    }
+    for (const auto& node : screenNodes_) {
+        out << "tela " << node.path << " " << node.on << " " << node.off << "\n";
     }
     return out.str();
 }

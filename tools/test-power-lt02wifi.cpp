@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -179,6 +180,45 @@ void testWriteFailure() {
     rmdir((root() + "/cpumin").c_str());
 }
 
+// O no de tela (o inhibited do touch no 6.6): escrito so quando a tela troca, com o "*" resolvido
+void testScreenNodes() {
+    resetSys();
+    mkdir((root() + "/touch").c_str(), 0755);
+    mkdir((root() + "/touch/input5").c_str(), 0755);
+    put(root() + "/touch/input5/inhibited", "0");
+    std::string error;
+    auto b = PowerBoost::load(conf("no /lock 0 1\n"
+                                   "tela /touch/input*/inhibited 0 1\n"
+                                   "interacao_ms 1000\nabertura_ms 5000\n"),
+                              root(), true, &error);
+    check(b != nullptr, "tela com glob carrega" + (b ? "" : ": " + error));
+    if (!b) return;
+    std::vector<std::pair<std::string, std::string>> log;
+    b->onWrite = [&log](const std::string& p, const std::string& v) { log.push_back({p, v}); };
+    const std::string touch = "/touch/input5/inhibited";
+    check(b->screenNodeCount() == 1 && b->dump().find("tela " + touch + " 0 1") != std::string::npos,
+          "o glob vira o caminho do no que casou");
+    b->hint(PowerBoost::Hint::kInteraction, 0, 1000);
+    log.clear();
+    b->setInteractive(false, 1100);
+    check(slurp(root() + touch) == "1" && val("lock") == "0",
+          "tela apagada: touch inibido e empurrao solto");
+    check(std::count_if(log.begin(), log.end(),
+                        [&](const auto& w) { return w.first == touch; }) == 1,
+          "o fim do empurrao com a tela apagada nao religa o touch");
+    log.clear();
+    b->setInteractive(false, 1200);
+    check(log.empty(), "apagada de novo nao escreve nada");
+    b->setInteractive(true, 1300);
+    check(slurp(root() + touch) == "0", "tela ligada: touch de volta");
+    b->restoreNormal();
+    check(slurp(root() + touch) == "0", "restoreNormal nao mexe no no de tela");
+    auto only = PowerBoost::load(conf("tela /touch/input*/inhibited 0 1\n"
+                                      "interacao_ms 1000\nabertura_ms 5000\n"),
+                                 root(), true, &error);
+    check(only != nullptr, "politica so com no de tela vale" + (only ? "" : ": " + error));
+}
+
 void expectRefused(const std::string& name, const std::string& body, const std::string& part,
                    bool checkPaths = false) {
     resetSys();
@@ -202,6 +242,13 @@ void testRefusals() {
     expectRefused("sem abertura_ms", "no /lock 0 1\ninteracao_ms 1000\n", "falta interacao_ms ou abertura_ms");
     expectRefused("sem nos", tail, "nenhum no");
     expectRefused("no que nao existe", "no /naoexiste 0 1\n" + tail, "sem escrita", true);
+    expectRefused("glob que nao casa", "tela /nada*/inhibited 0 1\n" + tail, ":1: nenhum no casa");
+    mkdir((root() + "/dois").c_str(), 0755);
+    put(root() + "/dois/a1", "0");
+    put(root() + "/dois/a2", "0");
+    expectRefused("glob que casa com dois", "tela /dois/a* 0 1\n" + tail, "2 nos casam");
+    expectRefused("tela sem um valor", "tela /lock 0 -\n" + tail, "tela precisa dos dois valores");
+    expectRefused("tela com campos a menos", "tela /lock 0\n" + tail, ":1: tela pede");
     std::string error;
     const bool refused = !PowerBoost::load(gDir + "/nao-tem", root(), false, &error);
     check(refused && error.find("nao-tem") != std::string::npos,
@@ -218,11 +265,30 @@ void testDeviceConf(const std::string& path) {
     }
 }
 
+// A do 6.6 aponta pra /sys de verdade: o glob roda numa raiz falsa com o mesmo caminho
+void testDeviceConf66(const std::string& path) {
+    const std::string fake = gDir + "/sys66";
+    mkdir(fake.c_str(), 0755);
+    std::string dir = fake;
+    for (const char* part : {"/sys", "/bus", "/i2c", "/devices", "/1-0020", "/input", "/input2"}) {
+        dir += part;
+        mkdir(dir.c_str(), 0755);
+    }
+    put(dir + "/inhibited", "0");
+    std::string error;
+    auto b = PowerBoost::load(path, fake, true, &error);
+    check(b != nullptr, "powerboost-6.6.conf do device passa no parser" + (b ? "" : ": " + error));
+    if (b) {
+        check(b->nodeCount() == 0 && b->screenNodeCount() == 1,
+              "powerboost-6.6.conf: so o no de tela do touch");
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 3) {
-        fprintf(stderr, "uso: %s <dir temporario> <powerboost.conf>\n", argv[0]);
+    if (argc != 4) {
+        fprintf(stderr, "uso: %s <dir temporario> <powerboost.conf> <powerboost-6.6.conf>\n", argv[0]);
         return 2;
     }
     gDir = argv[1];
@@ -232,8 +298,10 @@ int main(int argc, char** argv) {
     testScreenOff();
     testSameValueSkipped();
     testWriteFailure();
+    testScreenNodes();
     testRefusals();
     testDeviceConf(argv[2]);
+    testDeviceConf66(argv[3]);
     printf(gFailures ? "FALHOU (%d)\n" : "PASSOU\n", gFailures);
     return gFailures ? 1 : 0;
 }

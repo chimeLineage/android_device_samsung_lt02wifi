@@ -46,6 +46,8 @@ subsystem graphics_class
 /sys/devices/virtual/input/input*   wake      0220  root   input
 /sys/devices/virtual/input/input*   position  0660  root   input
 /dev/input/event* 0660 root input
+# Kernel 6.6: o HAL de energia (system) desliga o touch com a tela apagada (power/powerboost-6.6.conf)
+/sys/devices/platform/soc/d4000000.apb/d4010800.i2c/i2c-1/1-0020/input/input*   inhibited   0664  system  system
 /dev/alarm-poweroff 0440 system system
 # telephony
 /dev/cctdev* 0660 system system
