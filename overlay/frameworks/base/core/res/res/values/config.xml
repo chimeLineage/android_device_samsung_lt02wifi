@@ -6,6 +6,11 @@
     <bool name="config_wifi_dual_band_support">false</bool>
     <bool name="config_bluetooth_le_peripheral_mode_supported">false</bool>
 
+    <!-- Menu e voltar sem luz controlavel: nem o kernel do vendor tem o brightness do sec_touchkey que o
+         lights.mrvl procura, e com 255 o PowerManagerService pedia a luz a cada tela acesa ("write_int failed
+         to open -1"). Com 0 so a primeira chamada falha. -->
+    <integer name="config_buttonBrightnessSettingDefault">0</integer>
+
     <string-array translatable="false" name="config_tether_usb_regexs">
         <item>"rndis\\d"</item>
     </string-array>

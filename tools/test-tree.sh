@@ -696,7 +696,8 @@ grep -qx 'PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66-hwc-card
 
 # 6ai. Tecla power: o painel apaga sem o fade (a propriedade do system.prop e a mesma que o patch do
 #      DisplayPowerController le) e a luz roda em processo proprio (hwbinder no manifest, o -service no
-#      device.mk): passthrough, cada setLight abria o lights.mrvl de novo
+#      device.mk): passthrough, cada setLight abria o lights.mrvl de novo; e a luz dos botoes desligada no
+#      overlay (o vendor nao tem como controlar)
 pe=""
 PF=$DEV/patches/frameworks_base/0001-display-apagar-sem-fade-por-propriedade.patch
 prop=ro.config.display_color_fade_disabled
@@ -711,7 +712,10 @@ for h in ET.parse(sys.argv[1]).getroot().iter("hal"):
 PY
 )
 [ "$luz" = hwbinder ] || pe="$pe manifest:light=$luz"
-[ -z "$pe" ] && ok "tecla power: apaga sem fade e luz em processo proprio" || falha "tecla power:$pe"
+# as teclas de toque nao tem luz controlavel: sem pedir a luz dos botoes a cada tela acesa
+grep -qx '    <integer name="config_buttonBrightnessSettingDefault">0</integer>' \
+    "$DEV/overlay/frameworks/base/core/res/res/values/config.xml" || pe="$pe overlay:luz-dos-botoes"
+[ -z "$pe" ] && ok "tecla power: apaga sem fade, luz em processo proprio, botoes sem luz" || falha "tecla power:$pe"
 
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
