@@ -629,6 +629,19 @@ done
 [ -z "$pe" ] && ok "HAL de energia do device (empurrao no toque e na abertura)" \
     || falha "HAL de energia:$pe (rode tools/test-power-lt02wifi.sh)"
 
+# 6aj. Bluetooth ausente (DraVee, 22/10): sem HAL pro SD8787 a pilha abortava no hci_initialize em laco. O
+#      device.mk nao copia o android.hardware.bluetooth.xml nem leva o libbt-vendor, e copia o arquivo que tira
+#      as duas features que o tablet_core_hardware.xml do AOSP declara.
+SB=$DEV/configs/permissions/lt02wifi-sem-bluetooth.xml
+be=""
+grep -q 'android.hardware.bluetooth.xml:' "$DEV/device.mk" && be="$be copia-o-bluetooth.xml"
+grep -qE '^[[:space:]]*libbt-vendor' "$DEV/device.mk" && be="$be libbt-vendor"
+grep -q 'configs/permissions/lt02wifi-sem-bluetooth.xml:system/etc/permissions/lt02wifi-sem-bluetooth.xml' "$DEV/device.mk" || be="$be sem-copia-do-arquivo"
+for f in android.hardware.bluetooth android.hardware.bluetooth_le; do
+    grep -q "<unavailable-feature name=\"$f\" />" "$SB" 2>/dev/null || be="$be falta:$f"
+done
+[ -z "$be" ] && ok "Bluetooth declarado ausente" || falha "Bluetooth ausente:$be"
+
 # 6r. Sem console no UART: o bootloader passa console=ttyS1,115200 e ninguem le essa UART; com o
 #     console do PXA no kernel, o printk escreve cada linha a 115200 baud com interrupcoes
 #     desligadas e uma enxurrada (o logd.auditd repassando o SELinux) vira HARDLOCKUP e panic

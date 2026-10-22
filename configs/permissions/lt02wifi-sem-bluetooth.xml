@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  O SM-T210 nao tem Bluetooth no Android 10: o SD8787 nao tem HAL (IBluetoothHci) nesta arvore e a pilha subia
+  e abortava no hci_initialize em laco, com o dialogo de crash na tela. O tablet_core_hardware.xml do AOSP
+  declara a feature; o SystemConfig tira as unavailable-feature depois de ler todos os arquivos, e sem ela o
+  SystemServer nao sobe o BluetoothManagerService (decisao do DraVee, 22/10: "Declarar ausente").
+-->
+<permissions>
+    <unavailable-feature name="android.hardware.bluetooth" />
+    <unavailable-feature name="android.hardware.bluetooth_le" />
+</permissions>

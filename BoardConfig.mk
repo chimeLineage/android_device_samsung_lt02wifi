@@ -94,7 +94,8 @@ WIFI_DRIVER_STATE_ON := "1"
 WIFI_DRIVER_STATE_OFF := "0"
 WIFI_DRIVER_OPERSTATE_PATH := "/sys/class/net/wlan0/operstate"
 
-# Bluetooth (SD8787, libbt-vendor do hardware/marvell/bt)
+# Bluetooth: declarado ausente no Android (configs/permissions/lt02wifi-sem-bluetooth.xml). As flags seguem ate um
+# build do 17.1 provar a arvore sem elas (o libbt-vendor ja saiu do PRODUCT_PACKAGES)
 BOARD_HAVE_BLUETOOTH := true
 BOARD_HAVE_BLUETOOTH_MRVL := true
 BOARD_BLUETOOTH_BDROID_BUILDCFG_INCLUDE_DIR := $(DEVICE_PATH)/bluetooth
