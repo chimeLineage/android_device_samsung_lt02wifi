@@ -1,0 +1,15 @@
+// Teste do bitmap de hardware do HWUI no Mesa do kernel 6.6 (hwbitmap.cpp). Fora do
+// PRODUCT_PACKAGES: compila com `m lt02wifi_hwbitmap` e vai pro tablet por adb push;
+// tools/aparelho-hwbitmap.sh faz isso e roda.
+
+cc_binary {
+    name: "lt02wifi_hwbitmap",
+    srcs: ["hwbitmap.cpp"],
+    cppflags: ["-Wall", "-Wextra", "-Werror"],
+    shared_libs: [
+        "libEGL",
+        "libGLESv2",
+        "libui",
+        "libutils",
+    ],
+}
