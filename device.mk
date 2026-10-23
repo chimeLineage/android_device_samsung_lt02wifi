@@ -94,9 +94,12 @@ PRODUCT_PACKAGES += \
     wpa_supplicant \
     wpa_supplicant.conf
 
+# O overlay do wlan0 com p2p_disabled=1: o mwifiex do kernel 6.6 anuncia P2P no proprio wlan0, o
+# supplicant iniciava o P2P nele e o registrava no HIDL como interface P2P, e o framework nao achava a
+# STA ("Failed to create ISupplicantIface 1", 23/10). O p2p0 tem o overlay dele. test-tree.sh 6ao.
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/configs/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf \
-    $(LOCAL_PATH)/configs/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/p2p_supplicant_overlay.conf \
+    $(LOCAL_PATH)/configs/p2p_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/p2p_supplicant_overlay.conf \
     $(LOCAL_PATH)/configs/permissions/lt02wifi-sem-bluetooth.xml:system/etc/permissions/lt02wifi-sem-bluetooth.xml
 
 # Bluetooth ausente: sem HAL pro SD8787 (configs/permissions/lt02wifi-sem-bluetooth.xml, test-tree.sh 6aj)

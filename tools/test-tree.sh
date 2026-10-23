@@ -783,6 +783,14 @@ sed -n '/^on early-init && property:ro.boot.lt02_kernel=6.6$/,/^$/p' "$K66" | gr
 grep -q 'proprietary/lib/egl/libEGL_MRVL.so:system/lib/egl/libEGL_MRVL.so' "$ROOT/vendor/samsung/lt02wifi/lt02wifi-vendor.mk" || me="$me blob-libEGL_MRVL-fora"
 [ -z "$me" ] && ok "EGL por kernel: blobs MRVL no 3.4, Mesa no 6.6" || falha "EGL por kernel:$me"
 
+# 6ao. Overlays do supplicant (23/10): o do wlan0 desliga o P2P (o mwifiex anuncia P2P no wlan0 e o supplicant o
+#      registrava como interface P2P, sem a STA pro framework); o do p2p0 nao.
+me=""
+grep -qx 'p2p_disabled=1' "$DEV/configs/wpa_supplicant_overlay.conf" || me="$me sta-com-p2p"
+grep -q 'p2p_disabled' "$DEV/configs/p2p_supplicant_overlay.conf" && me="$me p2p0-sem-p2p"
+grep -q 'configs/p2p_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/p2p_supplicant_overlay.conf' "$DEV/device.mk" || me="$me device.mk:p2p-com-o-overlay-da-sta"
+[ -z "$me" ] && ok "overlays do supplicant: P2P so no p2p0" || falha "overlays do supplicant:$me"
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
