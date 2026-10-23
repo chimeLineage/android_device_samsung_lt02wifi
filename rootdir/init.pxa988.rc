@@ -10,6 +10,16 @@ on early-init
     # amostragem do ondemand (abaixo): o kernel66.rc troca no 6.6
     setprop vendor.lt02.ondemand_us 10000
 
+# EGL dos blobs da Marvell no 3.4 (androidboot.lt02_kernel=3.4 no CONFIG_CMDLINE do pxa986_lt02_defconfig; o 6.6
+# poe o Mesa no kernel66.rc). O Loader do EGL procura libGLES_/libEGL_ com o ro.hardware.egl e depois com o
+# ro.board.platform (mrvl, e os blobs sao _MRVL); sem achar, pega o primeiro libGLES_* das pastas de egl, o
+# /vendor/lib/egl antes do /system/lib/egl: o libGLES_mesa do 6.6. Sem DRM no 3.4 o Mesa nao inicia e o
+# SurfaceFlinger cai no GLExtensions::initWithEGLStrings em todo boot (23/10: o bootwatch mandou pro TWRP aos
+# 330 s). A marca e positiva porque o init do 10 nunca casa propriedade vazia (action.cpp, CheckPropertyTriggers).
+# test-tree.sh 6an
+on early-init && property:ro.boot.lt02_kernel=3.4
+    setprop ro.hardware.egl MRVL
+
 on init
     mkdir /preload 0771 system system
     symlink /sdcard /storage/sdcard0

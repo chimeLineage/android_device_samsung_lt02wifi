@@ -763,6 +763,16 @@ for v in 'swappiness 100' 'page-cluster 0' 'watermark_boost_factor 0'; do
 done
 [ -z "$me" ] && ok "memoria no 6.6: lmkd e VM do perfil Go" || falha "memoria no 6.6:$me"
 
+# 6an. EGL por kernel (23/10): com o libGLES_mesa no system, o 3.4 precisa do ro.hardware.egl=MRVL, senao o
+#      Loader do EGL cai no primeiro libGLES_* das pastas de egl (o Mesa) e o SurfaceFlinger nao sobe no 3.4. A
+#      marca do 3.4 vem do CONFIG_CMDLINE dele (o init nao casa propriedade vazia).
+me=""
+sed -n '/^on early-init && property:ro.boot.lt02_kernel=3.4$/,/^$/p' "$DEV/rootdir/init.pxa988.rc" | grep -qx '    setprop ro.hardware.egl MRVL' || me="$me sem-MRVL-no-3.4"
+grep -q '^CONFIG_CMDLINE=".* androidboot.lt02_kernel=3.4[ "]' "$ROOT/kernel/samsung/lt02/arch/arm/configs/pxa986_lt02_defconfig" || me="$me 3.4-sem-marca"
+sed -n '/^on early-init && property:ro.boot.lt02_kernel=6.6$/,/^$/p' "$K66" | grep -qx '    setprop ro.hardware.egl mesa' || me="$me sem-mesa-no-6.6"
+grep -q 'proprietary/lib/egl/libEGL_MRVL.so:system/lib/egl/libEGL_MRVL.so' "$ROOT/vendor/samsung/lt02wifi/lt02wifi-vendor.mk" || me="$me blob-libEGL_MRVL-fora"
+[ -z "$me" ] && ok "EGL por kernel: blobs MRVL no 3.4, Mesa no 6.6" || falha "EGL por kernel:$me"
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
