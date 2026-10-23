@@ -23,6 +23,14 @@ on fs && property:ro.boot.lt02_kernel=6.6
 
 on boot && property:ro.boot.lt02_kernel=6.6
     setprop sys.usb.configfs 1
+    # Memoria (23/10, tools/aparelho-medir-memoria.sh): zram pro anonimo antes de largar o cache de codigo,
+    # sem readahead de swap no zram e sem o boost de watermark, os valores do Android Go pra zram. Com as
+    # props do lmkd abaixo, a carga de 10 apps duas vezes foi de 52-61 mortes do lmkd e 0 apps vivos na
+    # segunda volta pra 0 mortes e 8 de 9 vivos (abertura quente ~600 ms contra 1,4 s a frio), com a
+    # abertura a frio e a rolagem iguais as da base; so com as props a frio ia a 1,7 s. test-tree.sh 6al
+    write /proc/sys/vm/swappiness 100
+    write /proc/sys/vm/page-cluster 0
+    write /proc/sys/vm/watermark_boost_factor 0
 
 # Graficos abertos: o GC1000 pelo etnaviv. Mesa (libGLES_mesa, etnaviv_dri.so no renderD128), gralloc
 # minigbm com o backend etnaviv e drm_hwcomposer na tela do simpledrm. Sem estas props o 3.4 segue nos
@@ -47,6 +55,18 @@ on early-init && property:ro.boot.lt02_kernel=6.6
     setprop ro.hardware.egl mesa
     setprop ro.hardware.gralloc minigbm
     setprop ro.hardware.hwcomposer drm_minigbm
+    # O 6.6 nao tem o lowmemorykiller do kernel que o 3.4 usa, e o lmkd do 10 cai no PSI com os limiares fixos
+    # de aparelho grande: 70 ms de stall total por segundo ja e critico e mata ate oom_adj 0, e no eMMC isso
+    # vem a cada abertura a frio (matava o app em primeiro plano e o launcher). As props do perfil Go do 10
+    # (build/make/target/board/go_defaults*.prop): enquanto menos de 40% da memoria em uso esta no swap e o
+    # swap tem 10% livre o lmkd ignora a pressao, e o critico desce pro medio, que so mata de 700 pra cima.
+    # Os niveis de minfree do ActivityManager (use_minfree_levels) nao servem: 72 a 180 MB de cache, e o deste
+    # tablet vive abaixo disso (60 mortes na mesma carga). Antes do lmkd subir (class core).
+    setprop ro.lmk.critical_upgrade true
+    setprop ro.lmk.upgrade_pressure 40
+    setprop ro.lmk.downgrade_pressure 60
+    setprop ro.lmk.kill_heaviest_task false
+    setprop ro.lmk.medium 700
 
 on early-boot && property:ro.boot.lt02_kernel=6.6
     exec - root root -- /system/bin/sh /system/etc/kernel66-hwc-card.sh

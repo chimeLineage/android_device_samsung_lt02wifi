@@ -750,6 +750,19 @@ grep -A1 -x 'on property:service.bootanim.exit=0' "$BW" 2>/dev/null | grep -qx '
 grep -A1 -x 'on property:service.bootanim.exit=1' "$BW" 2>/dev/null | grep -qx '    write /sys/power/wake_unlock bootanim' || bw="$bw sem-unlock"
 [ -z "$bw" ] && ok "wakelock durante a animacao de boot" || falha "wakelock da animacao de boot:$bw"
 
+# 6al. Memoria no kernel 6.6 (23/10): o lmkd com as props do perfil Go (o 6.6 nao tem o lowmemorykiller do
+#      kernel e o PSI do lmkd do 10 matava ate o app em primeiro plano) e a VM do Go pra zram.
+K66=$DEV/configs/kernel66/kernel66.rc
+me=""
+for v in 'critical_upgrade true' 'upgrade_pressure 40' 'downgrade_pressure 60' 'kill_heaviest_task false' 'medium 700'; do
+    sed -n '/^on early-init && property:ro.boot.lt02_kernel=6.6/,/^$/p' "$K66" | grep -qx "    setprop ro.lmk.$v" || me="$me lmk:${v%% *}"
+done
+grep -q 'use_minfree_levels true' "$K66" && me="$me minfree-ligado"
+for v in 'swappiness 100' 'page-cluster 0' 'watermark_boost_factor 0'; do
+    sed -n '/^on boot && property:ro.boot.lt02_kernel=6.6/,/^$/p' "$K66" | grep -qx "    write /proc/sys/vm/$v" || me="$me vm:${v%% *}"
+done
+[ -z "$me" ] && ok "memoria no 6.6: lmkd e VM do perfil Go" || falha "memoria no 6.6:$me"
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
