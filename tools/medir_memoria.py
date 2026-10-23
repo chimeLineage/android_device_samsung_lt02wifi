@@ -7,7 +7,8 @@
   memavail_*      MemAvailable antes da carga e depois dela (de volta na tela inicial)
   swap_usado_mb   SwapTotal - SwapFree no fim
   pswpout         paginas mandadas pro swap durante a carga (vmstat)
-  mortes          linhas "lowmemorykiller ... Kill" do logcat desde o marcador da rodada
+  mortes          linhas "lowmemorykiller: Kill" do logcat (linhas "log ...") depois do marcador
+                  "AO55MEM : inicio <id>" da rodada (o id sai da linha "fim <id>")
   launcher_morreu 1 se o pid do launcher mudou (ou sumiu) durante a carga
   apps            apps que abriram na primeira volta (os ausentes nao contam)
   vivos_volta2    dos que abriram, quantos ainda estavam vivos na segunda volta (HOT ou WARM)
@@ -17,6 +18,7 @@
 uso: medir_memoria.py <saida.txt> <rotulo> | medir_memoria.py --cabecalho
 Sai com 2 em uso errado ou saida sem a linha "fim".
 """
+import re
 import statistics
 import sys
 
@@ -39,8 +41,17 @@ def main():
     props = {}
     apps = []
     launcher = {}
-    mortes = ''
+    rid = next(ln.split()[1] for ln in linhas if ln.startswith('fim ') and len(ln.split()) > 1)
+    marcador = re.compile(r'AO55MEM\s*:\s*inicio ' + re.escape(rid) + r'$')
+    depois_do_marcador = False
+    mortes = 0
     for ln in linhas:
+        if ln.startswith('log '):
+            if marcador.search(ln):
+                depois_do_marcador = True
+            elif depois_do_marcador and re.search(r'lowmemorykiller\s*:\s*Kill ', ln):
+                mortes += 1
+            continue
         c = ln.split()
         if not c:
             continue
@@ -52,8 +63,6 @@ def main():
             apps.append((c[1], c[2], c[3], int(c[4])))
         elif c[0] in ('launcher_antes', 'launcher_depois'):
             launcher[c[0]] = c[1] if len(c) > 1 else ''
-        elif c[0] == 'mortes' and len(c) == 2:
-            mortes = c[1]
     abriu = {a[0] for a in apps if a[1] == '1' and a[2] != 'ausente'}
     frio = [a[3] for a in apps if a[1] == '1' and a[0] in abriu]
     vivos = [a[3] for a in apps if a[1] == '2' and a[0] in abriu and a[2] in ('HOT', 'WARM')]
@@ -66,7 +75,7 @@ def main():
     if ('antes', 'pswpout') in mem and ('depois', 'pswpout') in mem:
         pswpout = str(mem[('depois', 'pswpout')] - mem[('antes', 'pswpout')])
     print(','.join([sys.argv[2], props.get('low_ram', ''), props.get('heapgrowthlimit', ''),
-                    mb(('antes', 'MemAvailable')), mb(('depois', 'MemAvailable')), swap, pswpout, mortes,
+                    mb(('antes', 'MemAvailable')), mb(('depois', 'MemAvailable')), swap, pswpout, str(mortes),
                     str(morreu), str(len(abriu)), str(len(vivos)),
                     str(int(statistics.median(frio))) if frio else '',
                     str(int(statistics.median(vivos))) if vivos else '']))

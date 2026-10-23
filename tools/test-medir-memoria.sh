@@ -1,6 +1,7 @@
 #!/bin/bash
 # Gate test do tools/medir_memoria.py: uma rodada com 3 apps (um ausente, um morto pelo lmkd entre as
-# voltas, um vivo), o launcher morto, o swap e as mortes; o cabecalho; saida sem "fim" recusada. <1s.
+# voltas, um vivo), o launcher morto, o swap e as mortes do lmkd contadas so depois do marcador da rodada,
+# com a tag no formato do logcat ("AO55MEM : inicio", 23/10); o cabecalho; saida sem "fim" recusada. <1s.
 set -u
 DEV=$(cd "$(dirname "$0")/.." && pwd)
 R="$DEV/tools/medir_memoria.py"
@@ -30,7 +31,14 @@ depois SwapTotal: 358400 kB
 depois SwapFree: 153600 kB
 depois pswpin 400
 depois pswpout 6000
-mortes 4
+log 10-22 12:40:20.000   161   161 E lowmemorykiller: Kill 'com.android.email' (900), uid 10111, oom_adj 900 to free 9000kB
+log 10-22 12:40:26.003  1628  1628 I AO55MEM : inicio 20261023-140000
+log 10-22 12:40:27.000   161   161 I lowmemorykiller: Reclaimed 0kB at oom_adj 800
+log 10-22 12:40:28.000   161   161 E lowmemorykiller: Kill 'com.android.deskclock' (2001), uid 10050, oom_adj 900 to free 40000kB
+log 10-22 12:40:29.000   161   161 E lowmemorykiller: Kill 'com.android.settings' (2002), uid 1000, oom_adj 800 to free 60000kB
+log 10-22 12:40:30.000   161   161 I lowmemorykiller: Suppressed 9 failed kill reports
+log 10-22 12:40:31.000   161   161 E lowmemorykiller: Kill 'org.lineageos.jelly' (2003), uid 10060, oom_adj 900 to free 50000kB
+log 10-22 12:40:32.000   161   161 E lowmemorykiller: Kill 'com.android.launcher3' (8388), uid 10092, oom_adj 0 to free 90000kB
 fim 20261023-140000
 X
 confere "rodada" "$(python3 -I "$R" "$T/s" base)" "base,,128m,200,100,200,5000,4,1,2,1,800,120"

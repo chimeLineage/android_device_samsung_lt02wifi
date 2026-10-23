@@ -57,7 +57,8 @@ sleep 3
 echo "launcher_depois \$(pidof com.android.launcher3)"
 grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo | sed 's/^/depois /'
 grep -E '^(pswpin|pswpout) ' /proc/vmstat | sed 's/^/depois /'
-echo "mortes \$(logcat -d -b main | sed -n '/AO55MEM: inicio $RID/,\$p' | grep -c 'lowmemorykiller.*Kill ')"
+# o logcat do marcador em diante, so o marcador e o lmkd: o medir_memoria.py conta as mortes
+logcat -d -b main | grep -E 'AO55MEM|lowmemorykiller' | sed 's/^/log /'
 echo "fim $RID"
 EOF
 adb push "$DEV" /data/local/tmp/medir-memoria.sh > /dev/null
