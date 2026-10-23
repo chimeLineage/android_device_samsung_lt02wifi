@@ -8,6 +8,11 @@ ro.surface_flinger.primary_display_orientation=ORIENTATION_270
 ro.opengles.version=131072
 wifi.interface=wlan0
 wifi.supplicant_scan_interval=15
+# Pais do Wi-Fi: sem chip o Android nunca escolhe um e o radio ficava no dominio mundial (canais 12 e 13 so
+# escutando). Lido pelo WifiInjector como padrao do WifiCountryCode; o supplicant manda o COUNTRY e, no
+# kernel 6.6, ele vai pelo nl80211 (patches/hardware_marvell_wlan/0001). DraVee, 23/10: "BR, pode
+# colocar". test-tree.sh 6ap.
+ro.boot.wificountrycode=BR
 
 # Heap do stock (1 GB de RAM)
 dalvik.vm.heapstartsize=12m

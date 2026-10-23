@@ -791,6 +791,10 @@ grep -q 'p2p_disabled' "$DEV/configs/p2p_supplicant_overlay.conf" && me="$me p2p
 grep -q 'configs/p2p_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/p2p_supplicant_overlay.conf' "$DEV/device.mk" || me="$me device.mk:p2p-com-o-overlay-da-sta"
 [ -z "$me" ] && ok "overlays do supplicant: P2P so no p2p0" || falha "overlays do supplicant:$me"
 
+# 6ap. Pais do Wi-Fi (23/10, DraVee: "BR, pode colocar"): o padrao do WifiCountryCode, sem o qual o radio fica no
+#      dominio mundial num tablet sem chip.
+grep -qx 'ro.boot.wificountrycode=BR' "$DEV/system.prop" && ok "pais do Wi-Fi: BR" || falha "pais do Wi-Fi: ro.boot.wificountrycode=BR fora do system.prop"
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
