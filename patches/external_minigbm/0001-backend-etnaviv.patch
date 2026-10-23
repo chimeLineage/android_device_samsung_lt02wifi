@@ -74,10 +74,10 @@ index d27e845..72eb3bf 100644
  /* Map flags */
 diff --git a/etnaviv.c b/etnaviv.c
 new file mode 100644
-index 0000000..6b73a07
+index 0000000..01a0fe1
 --- /dev/null
 +++ b/etnaviv.c
-@@ -0,0 +1,294 @@
+@@ -0,0 +1,297 @@
 +/*
 + * Copyright 2026 The LineageOS Project
 + * Use of this source code is governed by a BSD-style license that can be
@@ -160,9 +160,12 @@ index 0000000..6b73a07
 +			 * The first open of a primary node becomes DRM master: with no
 +			 * composer fd open yet (a composer restart) the allocator would
 +			 * keep it, and every atomic commit of the composer would fail with
-+			 * EACCES. CREATE_DUMB needs no master. EINVAL: it was not master.
++			 * EACCES. CREATE_DUMB needs no master. A fd that never was master
++			 * (the composer had it) has nothing to drop: the 6.6 checks the
++			 * permission first, so it gets EACCES (no CAP_SYS_ADMIN and not
++			 * was_master, drm_master_check_perm()), and EINVAL only after it.
 +			 */
-+			if (drmDropMaster(fd) && errno != EINVAL)
++			if (drmDropMaster(fd) && errno != EINVAL && errno != EACCES)
 +				drv_log("etnaviv: dropping DRM master on %s failed: %s\n", path,
 +					strerror(errno));
 +			drv_log("etnaviv: composition target on %s (%s)\n", path, scanout_driver);
