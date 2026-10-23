@@ -1,0 +1,63 @@
+diff --git a/cros_gralloc/gralloc0/gralloc0.cc b/cros_gralloc/gralloc0/gralloc0.cc
+--- a/cros_gralloc/gralloc0/gralloc0.cc
++++ b/cros_gralloc/gralloc0/gralloc0.cc
+@@ -155,16 +155,21 @@
+ {
+ 	std::lock_guard<std::mutex> lock(mod->initialization_mutex);
+ 
+-	if (mod->initialized)
+-		return 0;
+-
+-	mod->driver = std::make_unique<cros_gralloc_driver>();
+-	if (mod->driver->init()) {
+-		drv_log("Failed to initialize driver.\n");
+-		return -ENODEV;
++	if (!mod->initialized) {
++		mod->driver = std::make_unique<cros_gralloc_driver>();
++		if (mod->driver->init()) {
++			drv_log("Failed to initialize driver.\n");
++			return -ENODEV;
++		}
++		mod->initialized = true;
+ 	}
+ 
+-	if (initialize_alloc) {
++	/*
++	 * The mapper side (register, lock) initializes the module without the
++	 * alloc device, so a process that imports buffers before it allocates
++	 * one gets the module initialized and no device yet.
++	 */
++	if (initialize_alloc && !mod->alloc) {
+ 		mod->alloc = std::make_unique<alloc_device_t>();
+ 		mod->alloc->alloc = gralloc0_alloc;
+ 		mod->alloc->free = gralloc0_free;
+@@ -174,7 +179,6 @@
+ 		mod->alloc->common.close = gralloc0_close;
+ 	}
+ 
+-	mod->initialized = true;
+ 	return 0;
+ }
+ 
+@@ -183,16 +187,16 @@
+ 	auto const_module = reinterpret_cast<const struct gralloc0_module *>(mod);
+ 	auto module = const_cast<struct gralloc0_module *>(const_module);
+ 
+-	if (module->initialized) {
+-		*dev = &module->alloc->common;
+-		return 0;
+-	}
+-
+ 	if (strcmp(name, GRALLOC_HARDWARE_GPU0)) {
+ 		drv_log("Incorrect device name - %s.\n", name);
+ 		return -EINVAL;
+ 	}
+ 
++	/*
++	 * Not a shortcut on module->initialized: after the mapper initialized
++	 * the module, that handed out &module->alloc->common of a null alloc,
++	 * and the first allocation of the process faulted at 0x40 (alloc).
++	 */
+ 	if (gralloc0_init(module, true))
+ 		return -ENODEV;
+ 
