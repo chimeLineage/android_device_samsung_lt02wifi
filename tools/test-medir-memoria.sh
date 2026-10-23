@@ -1,7 +1,8 @@
 #!/bin/bash
 # Gate test do tools/medir_memoria.py: uma rodada com 3 apps (um ausente, um morto pelo lmkd entre as
 # voltas, um vivo), o launcher morto, o swap e as mortes do lmkd contadas so depois do marcador da rodada,
-# com a tag no formato do logcat ("AO55MEM : inicio", 23/10); o cabecalho; saida sem "fim" recusada. <1s.
+# com a tag no formato do logcat ("AO55MEM : inicio", 23/10); as mortes do kernel 3.4 (lmkcount) e do OOM killer
+# (oom_kill); o marcador fora do log recusado; o cabecalho; saida sem "fim" recusada. <1s.
 set -u
 DEV=$(cd "$(dirname "$0")/.." && pwd)
 R="$DEV/tools/medir_memoria.py"
@@ -44,6 +45,17 @@ X
 confere "rodada" "$(python3 -I "$R" "$T/s" base)" "base,,128m,200,100,200,5000,4,1,2,1,800,120"
 sed 's/^launcher_depois 9001$/launcher_depois 8388/; s/ 2 HOT 120$/ 2 COLD 690/' "$T/s" > "$T/s2"
 confere "launcher vivo, ninguem vivo na volta 2" "$(python3 -I "$R" "$T/s2" b)" "b,,128m,200,100,200,5000,4,0,2,0,800,"
+# kernel 3.4: quem mata e o lowmemorykiller do kernel, contado pelo lmkcount (5 -> 7); 6.6: o OOM killer pelo
+# oom_kill do vmstat (0 -> 1); os dois somam com o lmkd
+sed -e '/^antes pswpout/a\
+antes lmkcount 5' -e '/^depois pswpout/a\
+depois lmkcount 7' "$T/s" > "$T/s34"
+confere "3.4: lmkcount soma" "$(python3 -I "$R" "$T/s34" k34 | cut -d, -f8)" 6
+sed -e '/^antes pswpout/a\
+antes oom_kill 0' -e '/^depois pswpout/a\
+depois oom_kill 1' "$T/s" > "$T/s6"
+confere "6.6: oom_kill soma" "$(python3 -I "$R" "$T/s6" oom | cut -d, -f8)" 5
+grep -v 'AO55MEM' "$T/s" > "$T/s4"; python3 -I "$R" "$T/s4" x > /dev/null 2>&1; confere "marcador fora do log sai com 2" "$?" 2
 confere "cabecalho" "$(python3 -I "$R" --cabecalho | cut -d, -f1-3)" "rotulo,low_ram,heapgrowthlimit"
 grep -v '^fim' "$T/s" > "$T/s3"; python3 -I "$R" "$T/s3" x > /dev/null 2>&1; confere "sem fim sai com 2" "$?" 2
 [ "$falhas" = 0 ] && echo "test-medir-memoria: ok" || { echo "test-medir-memoria: $falhas falhas"; exit 1; }

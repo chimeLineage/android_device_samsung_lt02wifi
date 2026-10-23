@@ -4,11 +4,27 @@
   rotulo,low_ram,heapgrowthlimit,memavail_antes_mb,memavail_depois_mb,swap_usado_mb,pswpout,mortes,
   launcher_morreu,apps,vivos_volta2,frio_p50_ms,quente_p50_ms
 
-  memavail_*      MemAvailable antes da carga e depois dela (de volta na tela inicial)
+  memavail_*      MemAvailable antes da carga e depois dela (de volta na tela inicial); vazio no kernel
+                  3.4, que nao tem o campo (entrou no 3.14)
   swap_usado_mb   SwapTotal - SwapFree no fim
   pswpout         paginas mandadas pro swap durante a carga (vmstat)
-  mortes          linhas "lowmemorykiller: Kill" do logcat (linhas "log ...") depois do marcador
-                  "AO55MEM : inicio <id>" da rodada (o id sai da linha "fim <id>")
+  mortes          processos mortos por falta de memoria durante a carga: as linhas "lowmemorykiller: Kill"
+                  do lmkd (kernel 6.6) no logcat gravado na rodada (linhas "log ..."), depois do marcador
+                  "AO55MEM : inicio <id>" (o id sai da linha "fim <id>"); mais o que andou o lmkcount do
+                  lowmemorykiller do kernel 3.4 (o lmkd la so passa o minfree pro kernel) e o oom_kill do
+                  vmstat (OOM killer, 6.6). Sai com 2 se o marcador nao esta no log
+  launcher_morreu,apps,vivos_volta2,frio_p50_ms,quente_p50_ms
+
+  memavail_*      MemAvailable antes da carga e depois dela (de volta na tela inicial); vazio no kernel
+                  3.4, que nao tem o campo (entrou no 3.14)
+  swap_usado_mb   SwapTotal - SwapFree no fim
+  pswpout         paginas mandadas pro swap durante a carga (vmstat)
+  mortes          processos mortos por falta de memoria depois do marcador "AO55MEM : inicio <id>" da
+                  rodada (o id sai da linha "fim <id>"), nas linhas "log ..." (logcat main + kernel, na
+                  ordem do tempo): "lowmemorykiller: Kill" do lmkd (kernel 6.6), "send sigkill to" do
+                  lowmemorykiller do kernel 3.4 (o lmkd la so passa o minfree pro kernel) e "Out of
+                  memory: Kill(ed) process" do OOM killer. Sai com 2 se o buffer kernel do logd comeca
+                  depois do marcador (linha "kernel_inicio"): as mortes do kernel estariam incompletas
   launcher_morreu 1 se o pid do launcher mudou (ou sumiu) durante a carga
   apps            apps que abriram na primeira volta (os ausentes nao contam)
   vivos_volta2    dos que abriram, quantos ainda estavam vivos na segunda volta (HOT ou WARM)
@@ -63,6 +79,13 @@ def main():
             apps.append((c[1], c[2], c[3], int(c[4])))
         elif c[0] in ('launcher_antes', 'launcher_depois'):
             launcher[c[0]] = c[1] if len(c) > 1 else ''
+    if not depois_do_marcador:
+        print(f'PARE: o marcador "AO55MEM : inicio {rid}" nao esta no log: mortes do lmkd nao contadas',
+              file=sys.stderr)
+        sys.exit(2)
+    for contador in ('lmkcount', 'oom_kill'):
+        if ('antes', contador) in mem and ('depois', contador) in mem:
+            mortes += mem[('depois', contador)] - mem[('antes', contador)]
     abriu = {a[0] for a in apps if a[1] == '1' and a[2] != 'ausente'}
     frio = [a[3] for a in apps if a[1] == '1' and a[0] in abriu]
     vivos = [a[3] for a in apps if a[1] == '2' and a[0] in abriu and a[2] in ('HOT', 'WARM')]
