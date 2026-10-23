@@ -740,6 +740,16 @@ grep -qx '    <integer name="config_buttonBrightnessSettingDefault">0</integer>'
     "$DEV/overlay/frameworks/base/core/res/res/values/config.xml" || pe="$pe overlay:luz-dos-botoes"
 [ -z "$pe" ] && ok "tecla power: apaga sem fade, luz em processo proprio, botoes sem luz" || falha "tecla power:$pe"
 
+# 6ak. Wakelock enquanto a animacao de boot roda (23/10): sem ele o tablet suspendia no meio de uma
+#      reinicializacao do system_server. O rc pega o wakelock com teto em service.bootanim.exit=0, solta em
+#      =1, e o device.mk o copia.
+BW=$DEV/configs/bootanim-wakelock.rc
+bw=""
+grep -q 'configs/bootanim-wakelock.rc:system/etc/init/bootanim-wakelock.rc' "$DEV/device.mk" || bw="$bw sem-copia"
+grep -A1 -x 'on property:service.bootanim.exit=0' "$BW" 2>/dev/null | grep -qx '    write /sys/power/wake_lock "bootanim [0-9]*"' || bw="$bw sem-lock-com-teto"
+grep -A1 -x 'on property:service.bootanim.exit=1' "$BW" 2>/dev/null | grep -qx '    write /sys/power/wake_unlock bootanim' || bw="$bw sem-unlock"
+[ -z "$bw" ] && ok "wakelock durante a animacao de boot" || falha "wakelock da animacao de boot:$bw"
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then

@@ -131,6 +131,7 @@ PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/wifimac.sh:system/etc/wifimac.sh
 
 # Kernel 6.6 (androidboot.lt02_kernel=6.6): adb pelo configfs; inerte com o 3.4 (test-tree 6ag)
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66.rc:system/etc/init/kernel66.rc
+PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/bootanim-wakelock.rc:system/etc/init/bootanim-wakelock.rc
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66-hwc-card.sh:system/etc/kernel66-hwc-card.sh
 PRODUCT_COPY_FILES += $(LOCAL_PATH)/configs/kernel66/kernel66-fbcon.sh:system/etc/kernel66-fbcon.sh
 # Kernel 6.6: graficos abertos no lugar dos blobs: Mesa (etnaviv), gralloc minigbm (backend etnaviv,

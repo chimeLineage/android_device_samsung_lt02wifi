@@ -1,0 +1,11 @@
+# Acordado enquanto a animacao de boot roda: no boot e quando o system_server morre, o SurfaceFlinger poe
+# service.bootanim.exit em 0 e chama a animacao, e o bootFinished poe em 1 (SurfaceFlinger.cpp). Sem o
+# system_server ninguem segura wakelock: em 23/10 o tablet entrou em s2idle no meio de uma reinicializacao,
+# o preload do zygote so andou nas janelas acordadas (1h41) e a GPU travou com um quadro da animacao em voo
+# (notas/tasks/t210-kernel66/CONTEXT.md). O teto de 10 min solta o wakelock de um boot que nunca termina.
+# test-tree.sh 6ak.
+on property:service.bootanim.exit=0
+    write /sys/power/wake_lock "bootanim 600000000000"
+
+on property:service.bootanim.exit=1
+    write /sys/power/wake_unlock bootanim
