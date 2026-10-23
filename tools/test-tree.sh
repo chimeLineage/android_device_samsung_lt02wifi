@@ -763,6 +763,16 @@ for v in 'swappiness 100' 'page-cluster 0' 'watermark_boost_factor 0'; do
 done
 [ -z "$me" ] && ok "memoria no 6.6: lmkd e VM do perfil Go" || falha "memoria no 6.6:$me"
 
+# 6am. Perfil de pouca memoria nos dois kernels (23/10, DraVee: "Pode ligar, ue e um dispositivo fraco"):
+#      ro.config.low_ram no system.prop, nada desligando o memcg por app que vem com ele, e o logd com o tamanho
+#      e o log do kernel de antes (o padrao "svelte" e 64 KiB e sem kernel).
+me=""
+grep -qx 'ro.config.low_ram=true' "$DEV/system.prop" || me="$me sem-low_ram"
+grep -rq 'per_app_memcg=false\|per_app_memcg false' "$DEV/system.prop" "$DEV/configs" && me="$me memcg-por-app-desligado"
+grep -qx 'ro.logd.size=256K' "$DEV/system.prop" || me="$me logd-64K"
+grep -qx 'ro.logd.kernel=true' "$DEV/system.prop" || me="$me logd-sem-kernel"
+[ -z "$me" ] && ok "low_ram ligado, logd como antes" || falha "low_ram:$me"
+
 # 6an. EGL por kernel (23/10): com o libGLES_mesa no system, o 3.4 precisa do ro.hardware.egl=MRVL, senao o
 #      Loader do EGL cai no primeiro libGLES_* das pastas de egl (o Mesa) e o SurfaceFlinger nao sobe no 3.4. A
 #      marca do 3.4 vem do CONFIG_CMDLINE dele (o init nao casa propriedade vazia).

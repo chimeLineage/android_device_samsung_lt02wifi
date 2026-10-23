@@ -54,3 +54,18 @@ sys.usb.ffs.aio_compat=1
 # 730 ms entre soltar o power e o painel apagar (tecla-power.sh, 21/10). Lida pelo DisplayPowerController
 # com patches/frameworks_base/0001 (o config_displayColorFadeDisabled do Android 12). test-tree.sh 6ai.
 ro.config.display_color_fade_disabled=true
+
+# Perfil de pouca memoria (o modo Go do Android) nos dois kernels: 1 GB de RAM. No 6.6, com o lmkd do Go
+# (kernel66.rc), a carga de tools/aparelho-medir-memoria.sh (10 apps, duas voltas) passou de 253 MB de swap e
+# 176 MB livres no fim pra 104-105 e 227, sem morte e com os mesmos 8 de 9 apps vivos (23/10, duas rodadas).
+# No 3.4 (lowmemorykiller do kernel) fica igual: 68 -> 74 MB de swap, 0 mortes, 8 de 9 vivos. No 6.6 o lmkd
+# tambem passa a por cada app num memcg proprio (ro.config.per_app_memcg segue esta). O que muda na tela:
+# sem tela dividida nem janela flutuante, miniaturas dos recentes em resolucao menor, sem a sugestao de
+# girar a tela; o teclado AOSP desenha sem a camada de hardware dele (KeyboardView, a janela segue na GPU).
+# DraVee, 23/10: "Pode ligar, ue e um dispositivo fraco". test-tree.sh 6am.
+ro.config.low_ram=true
+# O low_ram tambem poe o logd no padrao de aparelho "svelte": 64 KiB por buffer e sem o log do kernel no
+# logcat (system/core/liblog/properties.cpp, logd/main.cpp). Na carga de 5 min o comeco da rodada ja tinha
+# saido do buffer (k34-lowram, 23/10). Os valores de antes custam no maximo ~1,5 MB.
+ro.logd.size=256K
+ro.logd.kernel=true
