@@ -11,10 +11,13 @@ ok()    { echo "ok    $1"; }
 falha() { echo "FALHA $1"; falhas=$((falhas+1)); }
 
 # Arvore falsa: cada projeto vira um git novo com so os arquivos que os patches tocam
+projetos=""
 for d in "$DEV"/patches/*/; do
     if [ -f "$d/projeto" ]; then proj=$(cat "$d/projeto"); else proj=$(basename "$d" | tr _ /); fi
-    # so os que ja existem no HEAD: arquivo novo de patch (--- /dev/null) nao tem o que copiar
-    arqs=$(for f in $(sed -n 's|^+++ b/||p' "$d"*.patch | sort -u); do
+    projetos="$projetos $proj"
+    # so os que ja existem no HEAD: arquivo novo de patch (--- /dev/null) nao tem o que copiar; o que o
+    # patch apaga (+++ /dev/null) vem pelo --- a/
+    arqs=$(for f in $(sed -n 's|^+++ b/||p; s|^--- a/||p' "$d"*.patch | sort -u); do
         git -C "$ROOT/$proj" cat-file -e "HEAD:$f" 2>/dev/null && echo "$f"; done)
     mkdir -p "$T/root/$proj"
     git -C "$ROOT/$proj" archive HEAD -- $arqs | tar -x -C "$T/root/$proj" || { falha "copiar $proj"; continue; }
@@ -22,7 +25,7 @@ for d in "$DEV"/patches/*/; do
         git -C "$T/root/$proj" -c user.name=t -c user.email=t@t -c commit.gpgsign=false commit -qm base || falha "commit base de $proj"
 done
 
-estado() { for d in "$T"/root/*/*/; do git -C "$d" diff; done | sha256sum; }
+estado() { for p in $projetos; do git -C "$T/root/$p" diff; done | sha256sum; }
 
 "$DEV/patches/aplicar.sh" "$T/root" > "$T/1.txt"; rc1=$?
 s1=$(estado)
