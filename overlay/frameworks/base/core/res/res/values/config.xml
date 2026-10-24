@@ -4,6 +4,11 @@
     <bool name="config_supportAutoRotation">true</bool>
     <bool name="config_unplugTurnsOnScreen">true</bool>
     <bool name="config_wifi_dual_band_support">false</bool>
+    <!-- PNO pelo wificond com a tela apagada: o mwifiex do kernel 6.6 tem a varredura agendada do nl80211
+         (iw phy: start_sched_scan, 10 SSIDs). Sem isto o framework recusa o PNO ("not supported") e um
+         tablet desconectado com a tela apagada so reconectava quando alguem acendia a tela (24/10).
+         test-tree.sh 6as -->
+    <bool name="config_wifi_background_scan_support">true</bool>
     <bool name="config_bluetooth_le_peripheral_mode_supported">false</bool>
 
     <!-- Menu e voltar sem luz controlavel: nem o kernel do vendor tem o brightness do sec_touchkey que o

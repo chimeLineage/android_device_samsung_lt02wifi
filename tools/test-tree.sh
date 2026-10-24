@@ -812,6 +812,12 @@ sed -n '/^on early-init && property:ro.boot.lt02_kernel=6.6$/,/^$/p' "$K66" | gr
     && ok "SF do 6.6 com latch_unsignaled" || falha "SF do 6.6: debug.sf.latch_unsignaled 1 fora do early-init do kernel66.rc"
 
 # 6ar. Kernel 6.6: o debugfs montado no early-init do kernel66.rc (so com lt02_kernel=6.6), pro
+# 6as. PNO pelo wificond (varredura agendada do nl80211, que o mwifiex tem): sem o
+#      config_wifi_background_scan_support o framework recusa o PNO e nao reconecta com a tela apagada.
+grep -q '^    <bool name="config_wifi_background_scan_support">true</bool>$' \
+    "$DEV/overlay/frameworks/base/core/res/res/values/config.xml" \
+    && ok "PNO do Wi-Fi pelo wificond no overlay" || falha "overlay sem config_wifi_background_scan_support true"
+
 #      KernelWakelockReader achar o /d/wakeup_sources.
 K66RC=$DEV/configs/kernel66/kernel66.rc
 pe=""
