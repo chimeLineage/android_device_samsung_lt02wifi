@@ -5,11 +5,15 @@
 # (sdhci-pxav3.2) nao existe no 6.6, onde o host e o no soc/d4200000.axi/d4281000.mmc do DT, e o
 # mount_all pulava /cache, /data e /efs (U1 de 21/10). O primeiro estagio precisa dos nomes
 # by-name (ele procura a particao pelo PARTNAME), entao a ramdisk segue com o outro arquivo.
-# tools/test-tree.sh 6ag confere que os dois arquivos so diferem no caminho.
+# O /system daqui nao tem first_stage_mount: no kernel 6.6 sem ramdisk (o kernel monta o SYSTEM como
+# raiz, lt02/tools/pack-u1.sh) o primeiro estagio le este arquivo, e o /system ja e a raiz; com a flag
+# ele esperaria uma particao com o PARTNAME "mmcblk0p14", que nao existe, e pararia o boot. O mount_all
+# pula o /system pelo ponto de montagem de qualquer jeito (fs_mgr.cpp), e o 3.4 le o fstab da ramdisk.
+# tools/test-tree.sh 6ag confere que os dois arquivos so diferem no caminho e nessa flag.
 # Sem journal_async_commit no /cache e no /efs: o ext4 do 6.6 recusa a opcao com data=ordered ("can't
 # mount with journal_async_commit in data=ordered mode", U1 de 21/10) e no 3.4 ela so adiantava o commit.
 # <src>                                              <mnt_point>  <type>  <mnt_flags and options>                                          <fs_mgr_flags>
-/dev/block/mmcblk0p14                                /system      ext4    ro,noatime                                                       wait,first_stage_mount
+/dev/block/mmcblk0p14                                /system      ext4    ro,noatime                                                       wait
 /dev/block/mmcblk0p15                                /cache       ext4    noatime,nosuid,nodev,errors=panic                               wait,check
 /dev/block/mmcblk0p17                                /data        ext4    noatime,nosuid,nodev,discard,noauto_da_alloc,errors=panic       wait,check,encryptable=footer,length=-16384
 /dev/block/mmcblk0p6                                 /efs         ext4    noatime,nosuid,nodev,errors=panic                               wait,check

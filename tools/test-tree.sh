@@ -662,8 +662,10 @@ else
 fi
 
 # 6ag. Kernel 6.6. (a) O fstab da raiz (segundo estagio) e o da ramdisk com cada particao pelo numero
-#      que o 3.4 e o 6.6 dao a ela (tabela de boot66/emmc-34-twrp.txt, igual no D7): fora o caminho,
-#      linha a linha igual, e nenhum nome do 3.4 sobra fora de comentario; sem journal_async_commit,
+#      que o 3.4 e o 6.6 dao a ela (tabela de boot66/emmc-34-twrp.txt, igual no D7): fora o caminho e
+#      o first_stage_mount, que so a ramdisk tem (no 6.6 sem ramdisk o primeiro estagio le o da raiz,
+#      onde o /system ja e a raiz), linha a linha igual, e nenhum nome do 3.4 sobra fora de comentario;
+#      sem journal_async_commit,
 #      que o ext4 do 6.6 recusa com data=ordered. (b) O kernel66.rc so age com
 #      androidboot.lt02_kernel=6.6, cria o ffs.adb antes de montar o functionfs, aponta o ci_hdrc.0 e
 #      liga o configfs; o device.mk instala os dois.
@@ -677,8 +679,13 @@ erros = [] if len(a) == len(b) else [f'{len(a)} x {len(b)} entradas']
 for x, y in zip(a, b):
     m = re.fullmatch(r'/dev/block/platform/sdhci-pxav3\.2/by-name/(\w+)', x[0])
     esperado = f'/dev/block/mmcblk0p{mapa[m.group(1)]}' if m else x[0]
-    if [esperado] + x[1:] != y:
-        erros.append(f'{x[1]}: {y[0]}, esperado {esperado}')
+    flags = x[4:]
+    if flags:
+        flags = [','.join(f for f in flags[0].split(',') if f != 'first_stage_mount')] + flags[1:]
+    if [esperado] + x[1:4] + flags != y:
+        erros.append(f'{x[1]}: {" ".join(y)}, esperado {esperado} {" ".join(x[1:4] + flags)}')
+if not any('first_stage_mount' in l[4] for l in a if len(l) > 4):
+    erros.append('ramdisk-sem-first_stage_mount')
 print(' '.join(erros))
 PY
 )
@@ -694,7 +701,7 @@ nm=$(grep -n 'mount functionfs adb /dev/usb-ffs/adb' "$RC" | cut -d: -f1)
 [ -n "$nf" ] && [ -n "$nm" ] && [ "$nf" -lt "$nm" ] || pe="$pe rc:ffs.adb-antes-do-mount"
 grep -qx '    setprop sys.usb.controller ci_hdrc.0' "$RC" || pe="$pe rc:controller"
 grep -qx '    setprop sys.usb.configfs 1' "$RC" || pe="$pe rc:configfs"
-[ -z "$pe" ] && ok "kernel 6.6: fstab da raiz pelo numero da particao e adb pelo configfs so com lt02_kernel=6.6" \
+[ -z "$pe" ] && ok "kernel 6.6: fstab da raiz pelo numero da particao e sem first_stage_mount, adb pelo configfs so com lt02_kernel=6.6" \
     || falha "kernel 6.6:$pe"
 
 # 6ah. Graficos abertos no kernel 6.6: o Mesa com o etnaviv (BOARD_GPU_DRIVERS), os tres modulos no
