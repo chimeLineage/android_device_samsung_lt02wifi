@@ -1,0 +1,8 @@
+// Gesto de um dedo direto no evdev do touch, pras medidas sem o app_process do `input swipe`
+// (toque.c). Fora do PRODUCT_PACKAGES: compila com `m lt02wifi_toque` e vai pro tablet por adb push.
+
+cc_binary {
+    name: "lt02wifi_toque",
+    srcs: ["toque.c"],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+}

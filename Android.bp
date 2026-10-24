@@ -9,4 +9,5 @@ subdirs = [
     "tools/hwbench",
     "tools/hwbitmap",
     "tools/layout",
+    "tools/toque",
 ]
