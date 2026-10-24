@@ -53,6 +53,11 @@ on early-init && property:ro.boot.lt02_kernel=6.6
     # (media_codecs_google_*.xml), que nao precisam de ION
     setprop debug.stagefright.ccodec 0
     setprop ro.hardware.egl mesa
+    # O SurfaceFlinger pega o buffer do app antes da fence da GPU sinalizar e espera nela na propria GPU (a
+    # fence entra como dependencia do proximo envio do etnaviv), em vez de deixar o buffer pro proximo vsync.
+    # Rolagem do Settings (tools/medir_fases.py, 23/10): p90 entre quadros 33,3 -> 16,6 ms, SF de 1018 pra
+    # 1262 quadros na mesma carga, abertura a frio 966 -> 767 ms. Lido quando o SF inicia. test-tree.sh 6aq
+    setprop debug.sf.latch_unsignaled 1
     setprop ro.hardware.gralloc minigbm
     setprop ro.hardware.hwcomposer drm_minigbm
     # O 6.6 nao tem o lowmemorykiller do kernel que o 3.4 usa, e o lmkd do 10 cai no PSI com os limiares fixos

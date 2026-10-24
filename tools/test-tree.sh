@@ -795,6 +795,10 @@ grep -q 'configs/p2p_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/
 #      dominio mundial num tablet sem chip.
 grep -qx 'ro.boot.wificountrycode=BR' "$DEV/system.prop" && ok "pais do Wi-Fi: BR" || falha "pais do Wi-Fi: ro.boot.wificountrycode=BR fora do system.prop"
 
+# 6aq. SurfaceFlinger no 6.6 (23/10): latch_unsignaled no bloco de early-init do kernel66.rc, antes do SF subir.
+sed -n '/^on early-init && property:ro.boot.lt02_kernel=6.6$/,/^$/p' "$K66" | grep -qx '    setprop debug.sf.latch_unsignaled 1' \
+    && ok "SF do 6.6 com latch_unsignaled" || falha "SF do 6.6: debug.sf.latch_unsignaled 1 fora do early-init do kernel66.rc"
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then
