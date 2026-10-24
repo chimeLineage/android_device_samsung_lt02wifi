@@ -1,0 +1,98 @@
+Subject: [PATCH] wifi: power save only with the screen off (lt02wifi)
+
+On the SM-T210 SD8787 (mwifiex, kernel 6.6) power save loses 6-30% of a burst of packets
+(0% without it, measured 24/10) and its sleep handshake opens the window where the firmware
+answers a pending command with another one. setPowerSave() now records what its caller asks
+for and the driver gets it only with the screen off; the screen turning on or off applies it
+again while connected. Tests in ClientModeImplTest.
+
+diff --git a/service/java/com/android/server/wifi/ClientModeImpl.java b/service/java/com/android/server/wifi/ClientModeImpl.java
+diff --git a/service/java/com/android/server/wifi/ClientModeImpl.java b/service/java/com/android/server/wifi/ClientModeImpl.java
+index d91b7f8..4288389 100644
+--- a/service/java/com/android/server/wifi/ClientModeImpl.java
++++ b/service/java/com/android/server/wifi/ClientModeImpl.java
+@@ -220,6 +220,8 @@ public class ClientModeImpl extends StateMachine {
+     private final McastLockManagerFilterController mMcastLockManagerFilterController;
+ 
+     private boolean mScreenOn = false;
++    /* The power save the last setPowerSave() caller asked for; see applyPowerSave() */
++    private boolean mPowerSaveRequested = true;
+ 
+     private String mInterfaceName;
+ 
+@@ -2588,6 +2590,7 @@ public class ClientModeImpl extends StateMachine {
+ 
+     private void handleScreenStateChanged(boolean screenOn) {
+         mScreenOn = screenOn;
++        if (isConnected()) applyPowerSave();
+         if (mVerboseLoggingEnabled) {
+             logd(" handleScreenStateChanged Enter: screenOn=" + screenOn
+                     + " mUserWantsSuspendOpt=" + mUserWantsSuspendOpt
+@@ -3099,9 +3102,22 @@ public class ClientModeImpl extends StateMachine {
+      * @return true for success, false for failure
+      */
+     public boolean setPowerSave(boolean ps) {
++        mPowerSaveRequested = ps;
++        return applyPowerSave();
++    }
++
++    /**
++     * The driver gets the requested power save only with the screen off. On the SM-T210's
++     * SD8787 (mwifiex, kernel 6.6) power save loses 6-30% of a burst of packets, and its
++     * sleep handshake now and then answers a pending command with another one, which ends in
++     * a card reset; with the screen off, where traffic is light, it saves the battery.
++     */
++    private boolean applyPowerSave() {
++        boolean ps = mPowerSaveRequested && !mScreenOn;
+         if (mInterfaceName != null) {
+             if (mVerboseLoggingEnabled) {
+-                Log.d(TAG, "Setting power save for: " + mInterfaceName + " to: " + ps);
++                Log.d(TAG, "Setting power save for: " + mInterfaceName + " to: " + ps
++                        + " (requested " + mPowerSaveRequested + ", screen on " + mScreenOn + ")");
+             }
+             mWifiNative.setPowerSave(mInterfaceName, ps);
+         } else {
+diff --git a/tests/wifitests/src/com/android/server/wifi/ClientModeImplTest.java b/tests/wifitests/src/com/android/server/wifi/ClientModeImplTest.java
+index afb3ef5..2ff4957 100644
+--- a/tests/wifitests/src/com/android/server/wifi/ClientModeImplTest.java
++++ b/tests/wifitests/src/com/android/server/wifi/ClientModeImplTest.java
+@@ -3508,6 +3508,39 @@ public class ClientModeImplTest {
+         verify(mWifiNative).setPowerSave(WIFI_IFACE_NAME, false);
+     }
+ 
++    /**
++     * Verify that with the screen on the driver gets no power save, whatever is requested
++     * (lt02wifi: power save loses packets and destabilizes the SD8787 firmware).
++     */
++    @Test
++    public void verifySetPowerSaveIgnoredWithScreenOn() throws Exception {
++        mCmi.setOperationalMode(ClientModeImpl.CONNECT_MODE, WIFI_IFACE_NAME);
++        mCmi.sendMessage(ClientModeImpl.CMD_SCREEN_STATE_CHANGED, 1);
++        mLooper.dispatchAll();
++        // entering client mode already asked for power save, with the screen still off
++        reset(mWifiNative);
++        assertTrue(mCmi.setPowerSave(true));
++        verify(mWifiNative, never()).setPowerSave(WIFI_IFACE_NAME, true);
++        verify(mWifiNative).setPowerSave(WIFI_IFACE_NAME, false);
++    }
++
++    /**
++     * Verify that while connected the screen turning on takes power save off, and turning off
++     * gives back what was requested.
++     */
++    @Test
++    public void verifyPowerSaveFollowsScreenWhileConnected() throws Exception {
++        connect();
++        assertTrue(mCmi.setPowerSave(true));
++        reset(mWifiNative);
++        mCmi.sendMessage(ClientModeImpl.CMD_SCREEN_STATE_CHANGED, 1);
++        mLooper.dispatchAll();
++        verify(mWifiNative).setPowerSave(WIFI_IFACE_NAME, false);
++        mCmi.sendMessage(ClientModeImpl.CMD_SCREEN_STATE_CHANGED, 0);
++        mLooper.dispatchAll();
++        verify(mWifiNative).setPowerSave(WIFI_IFACE_NAME, true);
++    }
++
+     /**
+      * Verify that when interface is not created yet (InterfaceName is null),
+      * then setPowerSave() returns with error and no call in WifiNative happens.
