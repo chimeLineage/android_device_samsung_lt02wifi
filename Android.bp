@@ -6,6 +6,7 @@ subdirs = [
     "power",
     "sensors",
     "tools/fbprobe",
+    "tools/hwbench",
     "tools/hwbitmap",
     "tools/layout",
 ]

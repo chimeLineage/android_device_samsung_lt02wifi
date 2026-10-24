@@ -1,0 +1,14 @@
+// Quanto custa na GPU do kernel 6.6 cada peca de um quadro (hwbench.cpp). Fora do PRODUCT_PACKAGES:
+// compila com `m lt02wifi_hwbench` e vai pro tablet por adb push.
+
+cc_binary {
+    name: "lt02wifi_hwbench",
+    srcs: ["hwbench.cpp"],
+    cppflags: ["-Wall", "-Wextra", "-Werror"],
+    shared_libs: [
+        "libEGL",
+        "libGLESv2",
+        "libui",
+        "libutils",
+    ],
+}
