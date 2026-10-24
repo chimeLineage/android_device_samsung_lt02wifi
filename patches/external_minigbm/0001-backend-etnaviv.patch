@@ -1,3 +1,10 @@
+minigbm: backend etnaviv (Vivante pelo etnaviv no kernel 6.6 do SM-T210)
+
+Objetos GEM do etnaviv; o alvo da composicao e um dumb buffer do pxa988-lcd, que a tela varre. O
+buffer RGB de 32 bits que so a GPU usa vai no layout tiled da Vivante (DRM_FORMAT_MOD_VIVANTE_TILED):
+o GC1000 nao desenha nem amostra linear, e a janela linear custava duas copias de tela cheia por quadro
+(tools/hwbench, 23/10). CPU, tela, camera e video seguem linear, e o mapeamento de CPU de um buffer
+tiled e recusado. O gralloc0 da o layout pelo perform GRALLOC_DRM_GET_BUFFER_INFO, que o Mesa le.
 diff --git a/Android.bp b/Android.bp
 index 63a50f7..ef349fb 100644
 --- a/Android.bp
@@ -11,10 +18,31 @@ index 63a50f7..ef349fb 100644
          "exynos.c",
          "helpers_array.c",
 diff --git a/cros_gralloc/gralloc0/gralloc0.cc b/cros_gralloc/gralloc0/gralloc0.cc
-index 96593b8..3aa6bcb 100644
+index 96593b8..8f26175 100644
 --- a/cros_gralloc/gralloc0/gralloc0.cc
 +++ b/cros_gralloc/gralloc0/gralloc0.cc
-@@ -57,7 +57,7 @@ static uint64_t gralloc0_convert_usage(int usage)
+@@ -30,9 +30,20 @@ enum {
+ 	GRALLOC_DRM_GET_FORMAT,
+ 	GRALLOC_DRM_GET_DIMENSIONS,
+ 	GRALLOC_DRM_GET_BACKING_STORE,
++	GRALLOC_DRM_GET_BUFFER_INFO,
+ };
+ // clang-format on
+ 
++/* GRALLOC_DRM_GET_BUFFER_INFO, as in later minigbm, where Mesa's Android platform reads it */
++struct cros_gralloc0_buffer_info {
++	uint32_t drm_fourcc;
++	int num_fds;
++	int fds[4];
++	uint64_t modifier;
++	int offset[4];
++	int stride[4];
++};
++
+ static uint64_t gralloc0_convert_usage(int usage)
+ {
+ 	uint64_t use_flags = BO_USE_NONE;
+@@ -57,7 +68,7 @@ static uint64_t gralloc0_convert_usage(int usage)
  		/* HWC wants to use display hardware, but can defer to OpenGL. */
  		use_flags |= BO_USE_SCANOUT | BO_USE_TEXTURE;
  	if (usage & GRALLOC_USAGE_HW_FB)
@@ -23,7 +51,7 @@ index 96593b8..3aa6bcb 100644
  	if (usage & GRALLOC_USAGE_EXTERNAL_DISP)
  		/*
  		 * This flag potentially covers external display for the normal drivers (i915,
-@@ -111,6 +111,15 @@ static int gralloc0_alloc(alloc_device_t *dev, int w, int h, int format, int usa
+@@ -111,6 +122,15 @@ static int gralloc0_alloc(alloc_device_t *dev, int w, int h, int format, int usa
  		descriptor.use_flags &= ~BO_USE_SCANOUT;
  		supported = mod->driver->is_supported(&descriptor);
  	}
@@ -39,6 +67,43 @@ index 96593b8..3aa6bcb 100644
  
  	if (!supported) {
  		drv_log("Unsupported combination -- HAL format: %u, HAL usage: %u, "
+@@ -237,6 +257,7 @@ static int gralloc0_perform(struct gralloc_module_t const *module, int op, ...)
+ 	uint64_t *out_store;
+ 	buffer_handle_t handle;
+ 	uint32_t *out_width, *out_height, *out_stride;
++	struct cros_gralloc0_buffer_info *info;
+ 	auto mod = (struct gralloc0_module const *)module;
+ 
+ 	switch (op) {
+@@ -244,6 +265,7 @@ static int gralloc0_perform(struct gralloc_module_t const *module, int op, ...)
+ 	case GRALLOC_DRM_GET_FORMAT:
+ 	case GRALLOC_DRM_GET_DIMENSIONS:
+ 	case GRALLOC_DRM_GET_BACKING_STORE:
++	case GRALLOC_DRM_GET_BUFFER_INFO:
+ 		break;
+ 	default:
+ 		return -EINVAL;
+@@ -278,6 +300,20 @@ static int gralloc0_perform(struct gralloc_module_t const *module, int op, ...)
+ 		out_store = va_arg(args, uint64_t *);
+ 		ret = mod->driver->get_backing_store(handle, out_store);
+ 		break;
++	case GRALLOC_DRM_GET_BUFFER_INFO:
++		info = va_arg(args, struct cros_gralloc0_buffer_info *);
++		memset(info, 0, sizeof(*info));
++		info->drm_fourcc = hnd->format;
++		info->num_fds = hnd->base.numFds;
++		/* every plane of the handle carries the same modifier */
++		info->modifier = (static_cast<uint64_t>(hnd->format_modifiers[0]) << 32) |
++				 hnd->format_modifiers[1];
++		for (int i = 0; i < DRV_MAX_PLANES; i++) {
++			info->fds[i] = hnd->fds[i];
++			info->offset[i] = hnd->offsets[i];
++			info->stride[i] = hnd->strides[i];
++		}
++		break;
+ 	default:
+ 		ret = -EINVAL;
+ 	}
 diff --git a/drv.c b/drv.c
 index bc1f782..47983d8 100644
 --- a/drv.c
@@ -74,10 +139,10 @@ index d27e845..72eb3bf 100644
  /* Map flags */
 diff --git a/etnaviv.c b/etnaviv.c
 new file mode 100644
-index 0000000..01a0fe1
+index 0000000..cb87f42
 --- /dev/null
 +++ b/etnaviv.c
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,338 @@
 +/*
 + * Copyright 2026 The LineageOS Project
 + * Use of this source code is governed by a BSD-style license that can be
@@ -102,11 +167,22 @@ index 0000000..01a0fe1
 + *
 + * Every mapping here goes through CPU_PREP and CPU_FINI, which wait for the
 + * GPU's work on the buffer.
++ *
++ * A 32-bit RGB buffer that only the GPU touches (an app's window, a hardware
++ * bitmap) is allocated in the Vivante 4x4 tiled layout
++ * (DRM_FORMAT_MOD_VIVANTE_TILED): the GC1000 neither renders to nor samples
++ * linear memory, so a linear window cost a resolve of the whole buffer in the
++ * app and a copy back into a tiled shadow in SurfaceFlinger every frame, about
++ * 2.9 ms each (tools/hwbench, 23/10). Mesa learns the layout from the modifier
++ * (GRALLOC_DRM_GET_BUFFER_INFO). A buffer the CPU reads or writes, the
++ * composition target and camera and video buffers stay linear, and a CPU
++ * mapping of a tiled buffer is refused.
 + */
 +
 +#include <drm/etnaviv_drm.h>
 +#include <errno.h>
 +#include <fcntl.h>
++#include <stdbool.h>
 +#include <stdio.h>
 +#include <stdlib.h>
 +#include <string.h>
@@ -121,6 +197,13 @@ index 0000000..01a0fe1
 +
 +#define ETNAVIV_RS_WIDTH_ALIGN 16
 +#define ETNAVIV_RS_HEIGHT_ALIGN 8
++
++/* any of these keeps a buffer linear */
++#define ETNAVIV_LINEAR_USE                                                                         \
++	(BO_USE_SW_READ_RARELY | BO_USE_SW_READ_OFTEN | BO_USE_SW_WRITE_RARELY |                   \
++	 BO_USE_SW_WRITE_OFTEN | BO_USE_LINEAR | BO_USE_FRAMEBUFFER | BO_USE_CURSOR |              \
++	 BO_USE_PROTECTED | BO_USE_EXTERNAL_DISP | BO_USE_HW_VIDEO_ENCODER |                       \
++	 BO_USE_HW_VIDEO_DECODER | BO_USE_CAMERA_WRITE | BO_USE_CAMERA_READ | BO_USE_RENDERSCRIPT)
 +
 +static const uint32_t render_target_formats[] = { DRM_FORMAT_ABGR8888, DRM_FORMAT_ARGB8888,
 +						  DRM_FORMAT_RGB565, DRM_FORMAT_XBGR8888,
@@ -177,6 +260,20 @@ index 0000000..01a0fe1
 +	}
 +	drv_log("etnaviv: no %s card, composition target cached in etnaviv\n", scanout_driver);
 +	return -1;
++}
++
++static bool etnaviv_tiled(uint32_t format, uint64_t use_flags)
++{
++	switch (format) {
++	case DRM_FORMAT_ABGR8888:
++	case DRM_FORMAT_ARGB8888:
++	case DRM_FORMAT_XBGR8888:
++	case DRM_FORMAT_XRGB8888:
++		break;
++	default:
++		return false;
++	}
++	return (use_flags & (BO_USE_RENDERING | BO_USE_TEXTURE)) && !(use_flags & ETNAVIV_LINEAR_USE);
 +}
 +
 +static int etnaviv_init(struct driver *drv)
@@ -282,8 +379,11 @@ index 0000000..01a0fe1
 +		return -errno;
 +	}
 +
-+	for (plane = 0; plane < bo->num_planes; plane++)
++	for (plane = 0; plane < bo->num_planes; plane++) {
 +		bo->handles[plane].u32 = gem_new.handle;
++		if (etnaviv_tiled(format, use_flags))
++			bo->format_modifiers[plane] = DRM_FORMAT_MOD_VIVANTE_TILED;
++	}
 +
 +	return 0;
 +}
@@ -292,6 +392,12 @@ index 0000000..01a0fe1
 +{
 +	struct drm_etnaviv_gem_info gem_info;
 +	int ret;
++
++	if (bo->format_modifiers[0] == DRM_FORMAT_MOD_VIVANTE_TILED) {
++		drv_log("etnaviv: CPU mapping of a tiled, GPU-only buffer refused (%ux%u, use 0x%llx)\n",
++			bo->width, bo->height, (unsigned long long)bo->use_flags);
++		return MAP_FAILED;
++	}
 +
 +	memset(&gem_info, 0, sizeof(gem_info));
 +	gem_info.handle = bo->handles[0].u32;

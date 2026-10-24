@@ -1,0 +1,9 @@
+// Layout de cada tipo de buffer no minigbm do kernel 6.6 (layout.cpp). Fora do PRODUCT_PACKAGES:
+// compila com `m lt02wifi_layout` e vai pro tablet por adb push.
+
+cc_binary {
+    name: "lt02wifi_layout",
+    srcs: ["layout.cpp"],
+    cppflags: ["-Wall", "-Wextra", "-Werror"],
+    shared_libs: ["libhardware"],
+}

@@ -5,13 +5,22 @@ de fora um dispositivo de plataforma sem no de device tree (sem OF_FULLNAME no u
 dispositivo virtual "etnaviv" do kernel 6.6 e um, e o unico listado era o simpledrm, que nao tem no
 de render. eglInitialize falhava com "Failed to open any DRM device" (lt02wifi, U1 de 21/10). Sem
 nenhum no de render na lista, tenta /dev/dri/renderD128 em diante e avisa no log quantos achou.
+
+Do minigbm (external_minigbm/0001) vem tambem o layout do buffer, pelo perform
+GRALLOC_DRM_GET_BUFFER_INFO que o Mesa le do 20.x em diante: os dois caminhos de importacao, o buffer de
+tras da janela (createImageFromDmaBufs2) e o EGLImage de um ANativeWindowBuffer
+(EGL_DMA_BUF_PLANE0_MODIFIER_*), passam o modificador, e o etnaviv desenha e amostra direto no buffer
+tiled, sem a base sombra e sem as duas copias por quadro.
+
 diff --git a/src/egl/drivers/dri2/platform_android.c b/src/egl/drivers/dri2/platform_android.c
-index c5249da..305a7c3 100644
+index c5249da..2312d0d 100644
 --- a/src/egl/drivers/dri2/platform_android.c
 +++ b/src/egl/drivers/dri2/platform_android.c
-@@ -33,6 +33,9 @@
+@@ -32,7 +32,11 @@
+ #include <dlfcn.h>
  #include <fcntl.h>
  #include <xf86drm.h>
++#include <drm_fourcc.h>
  #include <stdbool.h>
 +#include <stdio.h>
 +#include <string.h>
@@ -19,7 +28,132 @@ index c5249da..305a7c3 100644
  #include <sync/sync.h>
  
  #include "loader.h"
-@@ -1259,15 +1262,37 @@ droid_open_device(_EGLDisplay *disp)
+@@ -157,6 +161,48 @@ static int get_format(int format)
+    return -1;
+ }
+ 
++/*
++ * The layout of a buffer from minigbm (the "CrOS Gralloc" module), through its
++ * GRALLOC_DRM_GET_BUFFER_INFO perform call, which Mesa reads from 20.x on. Its
++ * etnaviv backend allocates the buffers only the GPU touches in the Vivante
++ * tiled layout; imported as linear they would be drawn and sampled as garbage.
++ * Returns false for another gralloc, and with a warning when minigbm fails.
++ */
++#define CROS_GRALLOC_DRM_GET_BUFFER_INFO 4
++
++struct cros_gralloc0_buffer_info {
++   uint32_t drm_fourcc;
++   int num_fds;
++   int fds[4];
++   uint64_t modifier;
++   int offset[4];
++   int stride[4];
++};
++
++static bool
++get_cros_buffer_info(struct dri2_egl_display *dri2_dpy,
++                     struct ANativeWindowBuffer *buf,
++                     struct cros_gralloc0_buffer_info *info)
++{
++   if (!dri2_dpy->gralloc || !dri2_dpy->gralloc->perform ||
++       strcmp(dri2_dpy->gralloc->common.name, "CrOS Gralloc"))
++      return false;
++   if (dri2_dpy->gralloc->perform(dri2_dpy->gralloc,
++                                  CROS_GRALLOC_DRM_GET_BUFFER_INFO,
++                                  buf->handle, info)) {
++      _eglLog(_EGL_WARNING, "CrOS Gralloc: GRALLOC_DRM_GET_BUFFER_INFO failed");
++      return false;
++   }
++   return true;
++}
++
++static bool
++is_tiled(const struct cros_gralloc0_buffer_info *info)
++{
++   return info->modifier != DRM_FORMAT_MOD_LINEAR &&
++          info->modifier != DRM_FORMAT_MOD_INVALID;
++}
++
+ static int
+ get_native_buffer_fd(struct ANativeWindowBuffer *buf)
+ {
+@@ -518,16 +564,41 @@ get_back_bo(struct dri2_egl_surface *dri2_surf)
+          return -1;
+       }
+ 
+-      dri2_surf->dri_image_back =
+-         dri2_dpy->image->createImageFromFds(dri2_dpy->dri_screen,
+-                                             dri2_surf->base.Width,
+-                                             dri2_surf->base.Height,
+-                                             fourcc,
+-                                             &fd,
+-                                             1,
+-                                             &pitch,
+-                                             &offset,
+-                                             dri2_surf);
++      struct cros_gralloc0_buffer_info info;
++      if (get_cros_buffer_info(dri2_dpy, dri2_surf->buffer, &info) &&
++          is_tiled(&info)) {
++         unsigned error;
++
++         if (dri2_dpy->image->base.version < 15 ||
++             !dri2_dpy->image->createImageFromDmaBufs2) {
++            _eglLog(_EGL_WARNING, "tiled window buffer, but no createImageFromDmaBufs2");
++            return -1;
++         }
++         dri2_surf->dri_image_back =
++            dri2_dpy->image->createImageFromDmaBufs2(dri2_dpy->dri_screen,
++                                                     dri2_surf->base.Width,
++                                                     dri2_surf->base.Height,
++                                                     fourcc, info.modifier,
++                                                     &fd, 1,
++                                                     &info.stride[0],
++                                                     &info.offset[0],
++                                                     __DRI_YUV_COLOR_SPACE_UNDEFINED,
++                                                     __DRI_YUV_RANGE_UNDEFINED,
++                                                     __DRI_YUV_CHROMA_SITING_UNDEFINED,
++                                                     __DRI_YUV_CHROMA_SITING_UNDEFINED,
++                                                     &error, dri2_surf);
++      } else {
++         dri2_surf->dri_image_back =
++            dri2_dpy->image->createImageFromFds(dri2_dpy->dri_screen,
++                                                dri2_surf->base.Width,
++                                                dri2_surf->base.Height,
++                                                fourcc,
++                                                &fd,
++                                                1,
++                                                &pitch,
++                                                &offset,
++                                                dri2_surf);
++      }
+       if (!dri2_surf->dri_image_back) {
+          _eglLog(_EGL_WARNING, "failed to create DRI image from FD");
+          return -1;
+@@ -816,6 +887,23 @@ droid_create_image_from_prime_fd(_EGLDisplay *disp, _EGLContext *ctx,
+       return NULL;
+    }
+ 
++   struct cros_gralloc0_buffer_info info;
++   if (get_cros_buffer_info(dri2_egl_display(disp), buf, &info) &&
++       is_tiled(&info)) {
++      const EGLint tiled_attr_list[] = {
++         EGL_WIDTH, buf->width,
++         EGL_HEIGHT, buf->height,
++         EGL_LINUX_DRM_FOURCC_EXT, fourcc,
++         EGL_DMA_BUF_PLANE0_FD_EXT, fd,
++         EGL_DMA_BUF_PLANE0_PITCH_EXT, info.stride[0],
++         EGL_DMA_BUF_PLANE0_OFFSET_EXT, info.offset[0],
++         EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT, (EGLint)(info.modifier & 0xffffffff),
++         EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT, (EGLint)(info.modifier >> 32),
++         EGL_NONE, 0
++      };
++      return dri2_create_image_dma_buf(disp, ctx, NULL, tiled_attr_list);
++   }
++
+    const EGLint attr_list[] = {
+       EGL_WIDTH, buf->width,
+       EGL_HEIGHT, buf->height,
+@@ -1259,15 +1347,37 @@ droid_open_device(_EGLDisplay *disp)
     const int nbr_filters = sizeof(filters)/sizeof(drm_match_t);
  
     drmDevicePtr devices[MAX_DRM_DEVICES];
@@ -61,7 +195,7 @@ index c5249da..305a7c3 100644
        fd = loader_open_device(dev_path);
        if (fd == -1) {
           _eglLog(_EGL_WARNING, "%s() Failed to open DRM device %s",
-@@ -1278,6 +1303,7 @@ droid_open_device(_EGLDisplay *disp)
+@@ -1278,6 +1388,7 @@ droid_open_device(_EGLDisplay *disp)
        if (drmHandleMatch(fd, filters, nbr_filters))
           goto next;
  
@@ -69,7 +203,7 @@ index c5249da..305a7c3 100644
        break;
  
  next:
-@@ -1290,6 +1316,8 @@ next:
+@@ -1290,6 +1401,8 @@ next:
        }
        continue;
     }
