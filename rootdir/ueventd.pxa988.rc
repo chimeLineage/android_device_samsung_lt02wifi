@@ -26,7 +26,6 @@ subsystem graphics_class
 /dev/cidatatty* 0640 radio radio
 /dev/cidatatty1 0660 radio bluetooth
 /dev/bmm 0660 media media
-/dev/ire 0660 system video
 /dev/graphics/fb0 0660 system media
 /dev/graphics/galcore 0666 system media
 /dev/pmem 0666 media system

@@ -812,12 +812,6 @@ sed -n '/^on early-init && property:ro.boot.lt02_kernel=6.6$/,/^$/p' "$K66" | gr
     && ok "SF do 6.6 com latch_unsignaled" || falha "SF do 6.6: debug.sf.latch_unsignaled 1 fora do early-init do kernel66.rc"
 
 # 6ar. Kernel 6.6: o debugfs montado no early-init do kernel66.rc (so com lt02_kernel=6.6), pro
-# 6as. PNO pelo wificond (varredura agendada do nl80211, que o mwifiex tem): sem o
-#      config_wifi_background_scan_support o framework recusa o PNO e nao reconecta com a tela apagada.
-grep -q '^    <bool name="config_wifi_background_scan_support">true</bool>$' \
-    "$DEV/overlay/frameworks/base/core/res/res/values/config.xml" \
-    && ok "PNO do Wi-Fi pelo wificond no overlay" || falha "overlay sem config_wifi_background_scan_support true"
-
 #      KernelWakelockReader achar o /d/wakeup_sources.
 K66RC=$DEV/configs/kernel66/kernel66.rc
 pe=""
@@ -827,6 +821,24 @@ n_prox=$(awk -v a="$n_ei" 'NR > a && /^on / {print NR; exit}' "$K66RC")
 [ -n "$n_ei" ] && [ -n "$n_dbg" ] && [ "$n_dbg" -gt "$n_ei" ] && { [ -z "$n_prox" ] || [ "$n_dbg" -lt "$n_prox" ]; } \
     || pe="debugfs-fora-do-early-init-6.6"
 [ -z "$pe" ] && ok "kernel 6.6: debugfs montado no early-init" || falha "kernel 6.6: $pe"
+
+# 6as. PNO pelo wificond (varredura agendada do nl80211, que o mwifiex tem): sem o
+#      config_wifi_background_scan_support o framework recusa o PNO e nao reconecta com a tela apagada.
+grep -q '^    <bool name="config_wifi_background_scan_support">true</bool>$' \
+    "$DEV/overlay/frameworks/base/core/res/res/values/config.xml" \
+    && ok "PNO do Wi-Fi pelo wificond no overlay" || falha "overlay sem config_wifi_background_scan_support true"
+
+# 6at. Todo dono e grupo do ueventd.pxa988.rc existe no Android (AID_* do android_filesystem_config.h):
+#      um nome que nao existe derruba a linha inteira e o no fica root 0600 ("invalid gid 'video'" do
+#      /dev/ire, herdado do stock, ate 24/10).
+AIDS="$ROOT/system/core/libcutils/include/private/android_filesystem_config.h"
+nomes=$(awk '/^\/dev\// && NF == 4 {print $3; print $4} /^\/sys\// && NF == 5 {print $4; print $5}' "$DEV/rootdir/ueventd.pxa988.rc" | sort -u)
+ruins=""
+for n in $nomes; do
+    grep -q "^#define AID_$(echo "$n" | tr a-z A-Z) " "$AIDS" || ruins="$ruins $n"
+done
+[ -n "$nomes" ] && [ -z "$ruins" ] && ok "ueventd: donos e grupos existem ($(echo $nomes | wc -w))" \
+    || falha "ueventd: nomes que o Android nao conhece:${ruins:- nenhum nome lido}"
 
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
