@@ -1,0 +1,24 @@
+Subject: [PATCH] simpleperf: do not probe a device node as an archive (lt02wifi)
+
+At the end of a recording simpleperf looks for an APK behind every mapping with an offset and
+reads 4 bytes of each file. A process using the GPU maps /dev/dri/renderD128, whose read() only
+returns DRM events, so simpleperf slept there forever (SIGINT and SIGTERM retried the read; only
+SIGKILL ended it) on the SM-T210 with the 6.6 kernel. Skip non-regular files, as IsValidElfPath()
+already does.
+
+diff --git a/simpleperf/utils.cpp b/simpleperf/utils.cpp
+index a5714b0..1a73e19 100644
+--- a/simpleperf/utils.cpp
++++ b/simpleperf/utils.cpp
+@@ -74,6 +74,11 @@ android::base::unique_fd FileHelper::OpenWriteOnly(const std::string& filename)
+ }
+ 
+ std::unique_ptr<ArchiveHelper> ArchiveHelper::CreateInstance(const std::string& filename) {
++  // A mapping of a device node is not an archive, and reading one can block forever: the
++  // DRM render node a GPU process maps answers read() only with DRM events.
++  if (!IsRegularFile(filename)) {
++    return nullptr;
++  }
+   android::base::unique_fd fd = FileHelper::OpenReadOnly(filename);
+   if (fd == -1) {
+     return nullptr;
