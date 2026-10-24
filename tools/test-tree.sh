@@ -811,6 +811,17 @@ grep -qx 'ro.boot.wificountrycode=BR' "$DEV/system.prop" && ok "pais do Wi-Fi: B
 sed -n '/^on early-init && property:ro.boot.lt02_kernel=6.6$/,/^$/p' "$K66" | grep -qx '    setprop debug.sf.latch_unsignaled 1' \
     && ok "SF do 6.6 com latch_unsignaled" || falha "SF do 6.6: debug.sf.latch_unsignaled 1 fora do early-init do kernel66.rc"
 
+# 6ar. Kernel 6.6: o debugfs montado no early-init do kernel66.rc (so com lt02_kernel=6.6), pro
+#      KernelWakelockReader achar o /d/wakeup_sources.
+K66RC=$DEV/configs/kernel66/kernel66.rc
+pe=""
+n_ei=$(grep -n '^on early-init && property:ro.boot.lt02_kernel=6.6$' "$K66RC" | cut -d: -f1)
+n_dbg=$(grep -n '^    mount debugfs debugfs /sys/kernel/debug mode=0755$' "$K66RC" | cut -d: -f1)
+n_prox=$(awk -v a="$n_ei" 'NR > a && /^on / {print NR; exit}' "$K66RC")
+[ -n "$n_ei" ] && [ -n "$n_dbg" ] && [ "$n_dbg" -gt "$n_ei" ] && { [ -z "$n_prox" ] || [ "$n_dbg" -lt "$n_prox" ]; } \
+    || pe="debugfs-fora-do-early-init-6.6"
+[ -z "$pe" ] && ok "kernel 6.6: debugfs montado no early-init" || falha "kernel 6.6: $pe"
+
 # 7. media_codecs.xml passa nas regras do parser do N (um erro derruba a lista inteira)
 if python3 -I "$DEV/tools/check-media-codecs.py" "$DEV/configs/media_codecs.xml" \
        "$ROOT/frameworks/av/media/libstagefright/data" >/dev/null; then

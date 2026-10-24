@@ -42,6 +42,10 @@ on early-init && property:ro.boot.lt02_kernel=6.6
     # o ondemand do 6.6 amostra no minimo a cada 2 ticks (HZ=100): o init.pxa988.rc escreve isto no
     # boot_completed (com os 10 ms do 3.4 o sysfs da EINVAL). test-tree.sh 6af
     setprop vendor.lt02.ondemand_us 20000
+    # O debugfs: o KernelWakelockReader do system_server le os wakeup sources do kernel em /d/wakeup_sources
+    # (o 3.4 tem /proc/wakelocks, o 6.6 nao); sem ele o boot loga um WTF e a estatistica de bateria fica sem
+    # os wakelocks do kernel (24/10). test-tree.sh 6ar
+    mount debugfs debugfs /sys/kernel/debug mode=0755
     # sem driver de entrada ainda (touch e teclas), o ueventd nao cria o /dev/input e o EventHub do
     # system_server aborta ("Could not register INotify for /dev/input", U1 de 21/10)
     mkdir /dev/input 0755 root root
