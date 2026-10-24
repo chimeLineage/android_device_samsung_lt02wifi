@@ -1,0 +1,48 @@
+diff --git a/init/mount_handler.cpp b/init/mount_handler.cpp
+index c8f0e76..44186e0 100644
+--- a/init/mount_handler.cpp
++++ b/init/mount_handler.cpp
+@@ -45,20 +45,33 @@ namespace init {
+ 
+ namespace {
+ 
++// The block device behind /dev/root, empty when neither device-mapper nor the fstab names it.
++std::string RootBlockDevice() {
++    auto& dm = dm::DeviceMapper::Instance();
++    std::string path;
++    if (dm.GetDmDevicePathByName("system", &path) || dm.GetDmDevicePathByName("vroot", &path)) {
++        return path;
++    }
++    if (android::fs_mgr::Fstab fstab; android::fs_mgr::ReadDefaultFstab(&fstab)) {
++        auto entry = GetEntryForMountPoint(&fstab, "/");
++        if (entry || (entry = GetEntryForMountPoint(&fstab, "/system"))) {
++            return entry->blk_device;
++        }
++    }
++    return "";
++}
++
+ MountHandlerEntry ParseMount(const std::string& line) {
+     auto fields = android::base::Split(line, " ");
+     while (fields.size() < 3) fields.emplace_back("");
+     if (fields[0] == "/dev/root") {
+-        auto& dm = dm::DeviceMapper::Instance();
+-        std::string path;
+-        if (dm.GetDmDevicePathByName("system", &path) || dm.GetDmDevicePathByName("vroot", &path)) {
+-            fields[0] = path;
+-        } else if (android::fs_mgr::Fstab fstab; android::fs_mgr::ReadDefaultFstab(&fstab)) {
+-            auto entry = GetEntryForMountPoint(&fstab, "/");
+-            if (entry || (entry = GetEntryForMountPoint(&fstab, "/system"))) {
+-                fields[0] = entry->blk_device;
+-            }
+-        }
++        // The root does not change while init runs: look it up until found, then keep it. Where the
++        // kernel mounts the system partition itself, with no dm-verity, both device-mapper lookups
++        // fail with a warning each on every change of /proc/mounts (90 in a boot of the lt02wifi)
++        // and the fstab is read again.
++        static std::string root;
++        if (root.empty()) root = RootBlockDevice();
++        if (!root.empty()) fields[0] = root;
+     }
+     if (android::base::StartsWith(fields[0], "/dev/")) {
+         if (std::string link; android::base::Readlink(fields[0], &link)) {
