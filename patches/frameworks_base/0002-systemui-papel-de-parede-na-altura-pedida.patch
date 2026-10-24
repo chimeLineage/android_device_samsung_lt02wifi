@@ -1,0 +1,45 @@
+SystemUI: papel de parede padrao na altura que o launcher pediu
+
+O WallpaperManagerService.generateCrop() reduz a altura pedida (a do display) o papel de parede que
+alguem escolhe, mas o padrao embutido nunca passa por esse recorte, e o ImageWallpaper usa o tamanho do
+bitmap pra superficie: o SurfaceFlinger reduzia o 1125x1920 do Lineage pra tela de 600x1024 em todo
+quadro com o papel de parede a mostra (tela inicial, cortina, recentes), 6,8 ms da GPU do SM-T210 contra
+2,2 no tamanho em que aparece (tools/hwbench, 23/10). O renderer reduz agora o bitmap mais alto que
+WallpaperManager.getDesiredMinimumHeight() a essa altura, com filtro, como o recorte faria.
+diff --git a/packages/SystemUI/src/com/android/systemui/glwallpaper/ImageWallpaperRenderer.java b/packages/SystemUI/src/com/android/systemui/glwallpaper/ImageWallpaperRenderer.java
+index 5f6588f9..1d4c8ee7 100644
+--- a/packages/SystemUI/src/com/android/systemui/glwallpaper/ImageWallpaperRenderer.java
++++ b/packages/SystemUI/src/com/android/systemui/glwallpaper/ImageWallpaperRenderer.java
+@@ -113,6 +113,7 @@ public class ImageWallpaperRenderer implements GLWallpaperRenderer,
+             mBitmap = mWallpaperManager.getBitmap();
+             mWallpaperManager.forgetLoadedWallpaper();
+             if (mBitmap != null) {
++                mBitmap = scaleToDesiredHeight(mBitmap);
+                 mSurfaceSize.set(0, 0, mBitmap.getWidth(), mBitmap.getHeight());
+             }
+         }
+@@ -122,6 +123,24 @@ public class ImageWallpaperRenderer implements GLWallpaperRenderer,
+         return mBitmap != null;
+     }
+ 
++    /**
++     * A wallpaper taller than the height the launcher asked for goes down to it, as
++     * WallpaperManagerService.generateCrop() does with a wallpaper someone sets. The built-in
++     * default never goes through that crop, and the surface takes the bitmap's size: the
++     * compositor then shrinks the whole of it every frame the wallpaper shows (1125x1920 into
++     * 600x1024 on the SM-T210, 6.8 ms of its GPU against 2.2 at the size it shows).
++     */
++    private Bitmap scaleToDesiredHeight(Bitmap bitmap) {
++        final int desiredHeight = mWallpaperManager.getDesiredMinimumHeight();
++        if (desiredHeight <= 0 || bitmap.getHeight() <= desiredHeight) {
++            return bitmap;
++        }
++        final int width = Math.max(1,
++                Math.round((float) bitmap.getWidth() * desiredHeight / bitmap.getHeight()));
++        // no recycle(): the original may be WallpaperManager's cached bitmap, shared
++        return Bitmap.createScaledBitmap(bitmap, width, desiredHeight, true);
++    }
++
+     @Override
+     public void onSurfaceChanged(int width, int height) {
+         glViewport(0, 0, width, height);
