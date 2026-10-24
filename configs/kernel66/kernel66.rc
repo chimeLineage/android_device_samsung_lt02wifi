@@ -23,6 +23,8 @@ on fs && property:ro.boot.lt02_kernel=6.6
 
 on boot && property:ro.boot.lt02_kernel=6.6
     setprop sys.usb.configfs 1
+    # o MAC do /efs no wlan0 do mwifiex, de novo a cada reset do cartao (wifimac.sh vigia). test-tree.sh 6ab
+    start wifimac_vigia
     # Memoria (23/10, tools/aparelho-medir-memoria.sh): zram pro anonimo antes de largar o cache de codigo,
     # sem readahead de swap no zram e sem o boost de watermark, os valores do Android Go pra zram. Com as
     # props do lmkd abaixo, a carga de 10 apps duas vezes foi de 52-61 mortes do lmkd e 0 apps vivos na
@@ -75,3 +77,13 @@ on early-init && property:ro.boot.lt02_kernel=6.6
 
 on early-boot && property:ro.boot.lt02_kernel=6.6
     exec - root root -- /system/bin/sh /system/etc/kernel66-hwc-card.sh
+
+# O wifimac do init.pxa988.rc em modo vigia: renomeia o mlan0 do mwifiex pra wlan0 e poe o MAC do /efs no
+# boot e a cada mlan0 novo. Quando o firmware do SD8787 trava (o ADDBA de 23/10 a noite) o mwifiex reseta o
+# cartao e a interface volta como mlan0 com o MAC do firmware; sem isto o Android ficava sem Wi-Fi ate o
+# proximo boot. Se o vigia morre o init o reinicia. test-tree.sh 6ab
+service wifimac_vigia /system/bin/sh /system/etc/wifimac.sh vigia
+    disabled
+    user root
+    group root system wifi
+    seclabel u:r:shell:s0

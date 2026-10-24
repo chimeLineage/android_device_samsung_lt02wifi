@@ -540,14 +540,19 @@ else
 fi
 
 # 6ab. MAC do Wi-Fi do /efs: o wifimac.sh passa no teste de host, vai pro system/etc e o init o
-#      chama logo depois de ligar o rfkill (sem ele o wlan0 fica com o 00:50:43:02:fe:01 da Marvell).
+#      chama depois de ligar o rfkill (sem ele o wlan0 fica com o 00:50:43:02:fe:01 da Marvell): no 3.4 de
+#      uma vez, no bloco do 3.4 logo depois do on boot; no 6.6 em modo vigia (refaz depois de um reset do
+#      cartao), pelo kernel66.rc, e nunca os dois no mesmo kernel.
 if bash "$DEV/tools/test-wifimac.sh" > /dev/null 2>&1 \
     && grep -q 'configs/wifimac.sh:system/etc/wifimac.sh' "$DEV/device.mk" \
     && grep -qE '^service wifimac /system/bin/sh /system/etc/wifimac.sh$' "$DEV/rootdir/init.pxa988.rc" \
-    && awk '/write \/sys\/class\/rfkill\/rfkill0\/state 1/{w=NR} /^[[:space:]]*start wifimac$/{s=NR} END{exit !(w && s == w + 1)}' "$DEV/rootdir/init.pxa988.rc"; then
-    ok "MAC do Wi-Fi do /efs (wifimac logo depois do rfkill)"
+    && awk '/write \/sys\/class\/rfkill\/rfkill0\/state 1/{w=NR} /^on boot && property:ro.boot.lt02_kernel=3.4$/{b=NR} /^[[:space:]]*start wifimac$/{s=NR} END{exit !(w && b > w && s == b + 1)}' "$DEV/rootdir/init.pxa988.rc" \
+    && ! sed -n '/^on boot$/,/^$/p' "$DEV/rootdir/init.pxa988.rc" | grep -q 'start wifimac' \
+    && grep -qE '^service wifimac_vigia /system/bin/sh /system/etc/wifimac.sh vigia$' "$DEV/configs/kernel66/kernel66.rc" \
+    && sed -n '/^on boot && property:ro.boot.lt02_kernel=6.6$/,/^$/p' "$DEV/configs/kernel66/kernel66.rc" | grep -qx '    start wifimac_vigia'; then
+    ok "MAC do Wi-Fi do /efs (wifimac no 3.4, wifimac_vigia no 6.6)"
 else
-    falha "wifimac: teste de host, copia no device.mk ou start logo depois do rfkill"
+    falha "wifimac: teste de host, copia no device.mk, wifimac no bloco do 3.4 ou wifimac_vigia no kernel66.rc"
 fi
 
 # 6ac. Todo patch de patches/ esta aplicado na arvore de verdade (o 6 so prova numa copia). Sem o

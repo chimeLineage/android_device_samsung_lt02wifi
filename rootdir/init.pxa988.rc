@@ -129,6 +129,10 @@ on boot
     # liga o SD8787: o chip so cria o wlan0 depois do rfkill. Liga aqui, antes do system_server.
     # test-tree.sh 6y.
     write /sys/class/rfkill/rfkill0/state 1
+
+# O MAC do /efs no wlan0 (wifimac, logo abaixo). No kernel 6.6 quem faz e o wifimac_vigia do kernel66.rc,
+# que tambem refaz depois de um reset do cartao; os dois nao rodam juntos (o rename disputaria o mlan0).
+on boot && property:ro.boot.lt02_kernel=3.4
     start wifimac
 
 # CPU em ondemand com amostragem de 10 ms depois do boot, como o BootComplete do powerpolicy.pxa988.xml
