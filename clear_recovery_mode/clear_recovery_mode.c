@@ -14,8 +14,12 @@
  * Com --watch ele fica rearmando, porque o RecoverySystem.handleAftermath()
  * apaga o /cache/recovery a cada BOOT_COMPLETED.
  *
+ * Roda no Android (kernel 6.6, com --mem none: la o RTC_BR0 e do bootguard, que o devolve no desarme) e no
+ * TWRP (kernel 3.4, pelo openrecoveryscript: sem bootguard, limpa o "reco" pelo /dev/mem).
+ *
  * uso: clear_recovery_mode [-n] [--param ARQ] [--mem ARQ|none] [--bootguard ARQ]
  *                          [--arm-twrp DIR [--watch]]
+ * --param: a PARAM (padrao o primeiro de PARAM_PATHS que existe).
  * --bootguard: o parametro armed do bootguard (padrao BOOTGUARD_DEFAULT); ausente = desarmado.
  * saida: 0 ok, 1 erro de E/S, 2 uso, 4 valid_boot com valor inesperado
  */
@@ -31,7 +35,15 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#define PARAM_DEFAULT "/dev/block/platform/sdhci-pxav3.2/by-name/PARAM"
+/* Onde a PARAM aparece: o ueventd do 10 cria /dev/block/by-name pelo androidboot.boot_devices (Android no
+ * kernel 6.6); o TWRP (kernel 3.4) tem o nome de plataforma do sdhci-pxav3. Testa nessa ordem; ate 25/10 so
+ * havia o do 3.4 e o Android do 6.6 nunca devolvia o valid_boot. tools/test-clear-recovery-mode.sh troca a
+ * lista com -DPARAM_PATHS. */
+#ifndef PARAM_PATHS
+#define PARAM_PATHS "/dev/block/by-name/PARAM", "/dev/block/platform/sdhci-pxav3.2/by-name/PARAM"
+#endif
+static const char *const param_paths[] = {PARAM_PATHS};
+#define N_PARAM_PATHS (sizeof param_paths / sizeof *param_paths)
 #define PARAM_STRUCT_OFF 0x7f0000
 #define PARAM_STRUCT_LEN 124
 #define VALID_BOOT 0x10
@@ -69,6 +81,17 @@ static void say(const char *fmt, ...) {
         dprintf(k, "<6>clear_recovery_mode: %s\n", line);
         close(k);
     }
+}
+
+/* O primeiro caminho da lista que existe, ou NULL com a lista inteira no log */
+static const char *find_param(void) {
+    for (size_t i = 0; i < N_PARAM_PATHS; i++)
+        if (access(param_paths[i], F_OK) == 0) return param_paths[i];
+    char lista[512] = "";
+    for (size_t i = 0; i < N_PARAM_PATHS; i++)
+        snprintf(lista + strlen(lista), sizeof lista - strlen(lista), "%s%s", i ? ", " : "", param_paths[i]);
+    say("PARAM nao achada em %s", lista);
+    return NULL;
 }
 
 static int fix_param(const char *path) {
@@ -239,7 +262,7 @@ static int watch_twrp(const char *dir) {
 }
 
 int main(int argc, char **argv) {
-    const char *param = PARAM_DEFAULT, *mem = "/dev/mem", *twrp_dir = NULL, *bootguard = BOOTGUARD_DEFAULT;
+    const char *param = NULL, *mem = "/dev/mem", *twrp_dir = NULL, *bootguard = BOOTGUARD_DEFAULT;
     int watch = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-n")) {
@@ -264,7 +287,8 @@ int main(int argc, char **argv) {
         fprintf(stderr, "--watch precisa de --arm-twrp e nao combina com -n\n");
         return 2;
     }
-    int rc = fix_param(param);
+    if (!param) param = find_param();
+    int rc = param ? fix_param(param) : 1;
     if (strcmp(mem, "none") != 0) {
         int r = fix_rtc(mem, bootguard);
         if (!rc) rc = r;

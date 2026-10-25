@@ -104,10 +104,10 @@ service wpa_supplicant /vendor/bin/hw/wpa_supplicant \
     disabled
     oneshot
 
-# valid_boot de volta em 1, reco do RTC limpo (menos com o bootguard armado) e TWRP armado
-# (clear_recovery_mode/clear_recovery_mode.c); depois fica rearmando o openrecoveryscript,
-# que o RecoverySystem.handleAftermath() apaga a cada BOOT_COMPLETED
-service clear_recovery /system/bin/clear_recovery_mode --arm-twrp /cache --watch
+# valid_boot de volta em 1 e TWRP armado (clear_recovery_mode/clear_recovery_mode.c); depois fica rearmando o
+# openrecoveryscript, que o RecoverySystem.handleAftermath() apaga a cada BOOT_COMPLETED. Sem o RTC (--mem none):
+# no 6.6 o "reco" do RTC_BR0 e do bootguard, que o devolve no desarme
+service clear_recovery /system/bin/clear_recovery_mode --mem none --arm-twrp /cache --watch
     class core
     user root
     group root

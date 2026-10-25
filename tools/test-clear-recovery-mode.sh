@@ -133,4 +133,21 @@ kill $pid 2>/dev/null; wait $pid 2>/dev/null
 "$T/crm" --param "$T/param" --mem none --watch >/dev/null 2>&1; rc=$?
 [ $rc -eq 2 ] && ok "--watch sem --arm-twrp recusado" || falha "--watch sem --arm-twrp (rc=$rc)"
 
+# 8. Sem --param: o primeiro da lista que existe (no Android do 6.6 o /dev/block/by-name, no TWRP do 3.4 o nome de
+#    plataforma); sem nenhum, sai 1 com a lista no log e ainda arma o TWRP. Ate 25/10 so havia o do 3.4.
+cc -O2 -Wall -Werror -DPARAM_PATHS="\"$T/a/PARAM\", \"$T/b/PARAM\"" -o "$T/crm-lista" \
+    "$DEV/clear_recovery_mode/clear_recovery_mode.c" || falha "compilar com -DPARAM_PATHS"
+mkdir -p "$T/a" "$T/b"
+param 0; cp "$T/param" "$T/b/PARAM"
+"$T/crm-lista" --mem none >/dev/null; rc=$?
+[ $rc -eq 0 ] && [ "$(byte "$T/b/PARAM" $VB)" = 1 ] && ok "sem --param: acha o segundo da lista" || falha "segundo da lista (rc=$rc)"
+param 0; cp "$T/param" "$T/a/PARAM"; cp "$T/param" "$T/b/PARAM"
+"$T/crm-lista" --mem none >/dev/null; rc=$?
+[ $rc -eq 0 ] && [ "$(byte "$T/a/PARAM" $VB)" = 1 ] && [ "$(byte "$T/b/PARAM" $VB)" = 0 ] \
+    && ok "sem --param: o primeiro da lista ganha" || falha "primeiro da lista (rc=$rc)"
+rm -f "$T/a/PARAM" "$T/b/PARAM"; rm -rf "$T/cache"; mkdir "$T/cache"
+saida=$("$T/crm-lista" --mem none --arm-twrp "$T/cache"); rc=$?
+[ $rc -eq 1 ] && echo "$saida" | grep -q "PARAM nao achada em $T/a/PARAM, $T/b/PARAM" && [ -f "$T/cache/recovery/openrecoveryscript" ] \
+    && ok "sem PARAM nenhuma: sai 1 com a lista e arma o TWRP" || falha "sem PARAM (rc=$rc saida=[$saida])"
+
 [ $falhas -eq 0 ] && echo PASSOU || { echo "$falhas falha(s)"; exit 1; }
