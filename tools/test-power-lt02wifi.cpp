@@ -255,19 +255,9 @@ void testRefusals() {
           "recusa arquivo que nao existe: " + error);
 }
 
+// A politica do device aponta pra /sys de verdade: o glob roda numa raiz falsa com o mesmo caminho
 void testDeviceConf(const std::string& path) {
-    std::string error;
-    auto b = PowerBoost::load(path, "", false, &error);
-    check(b != nullptr, "powerboost.conf do device passa no parser" + (b ? "" : ": " + error));
-    if (b) {
-        check(b->nodeCount() == 5 && b->interactionMs() == 1000 && b->launchMs() == 5000,
-              "powerboost.conf do device: 5 nos, 1000 ms, 5000 ms");
-    }
-}
-
-// A do 6.6 aponta pra /sys de verdade: o glob roda numa raiz falsa com o mesmo caminho
-void testDeviceConf66(const std::string& path) {
-    const std::string fake = gDir + "/sys66";
+    const std::string fake = gDir + "/sysfalso";
     mkdir(fake.c_str(), 0755);
     std::string dir = fake;
     for (const char* part : {"/sys", "/bus", "/i2c", "/devices", "/1-0020", "/input", "/input2"}) {
@@ -283,20 +273,20 @@ void testDeviceConf66(const std::string& path) {
     put(dir + "/scaling_min_freq", "312000");
     std::string error;
     auto b = PowerBoost::load(path, fake, true, &error);
-    check(b != nullptr, "powerboost-6.6.conf do device passa no parser" + (b ? "" : ": " + error));
+    check(b != nullptr, "powerboost.conf do device passa no parser" + (b ? "" : ": " + error));
     if (b) {
         check(b->nodeCount() == 1 && b->screenNodeCount() == 1 &&
                   b->dump().find("no /sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq 312000 1205000") !=
                       std::string::npos,
-              "powerboost-6.6.conf: o minimo da CPU e o no de tela do touch");
+              "powerboost.conf: o minimo da CPU e o no de tela do touch");
     }
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 4) {
-        fprintf(stderr, "uso: %s <dir temporario> <powerboost.conf> <powerboost-6.6.conf>\n", argv[0]);
+    if (argc != 3) {
+        fprintf(stderr, "uso: %s <dir temporario> <powerboost.conf>\n", argv[0]);
         return 2;
     }
     gDir = argv[1];
@@ -309,7 +299,6 @@ int main(int argc, char** argv) {
     testScreenNodes();
     testRefusals();
     testDeviceConf(argv[2]);
-    testDeviceConf66(argv[3]);
     printf(gFailures ? "FALHOU (%d)\n" : "PASSOU\n", gFailures);
     return gFailures ? 1 : 0;
 }

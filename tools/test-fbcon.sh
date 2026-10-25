@@ -1,9 +1,9 @@
 #!/bin/bash
-# Testa o configs/kernel66/kernel66-fbcon.sh num sysfs falso: solta o vtconsole do fbcon (qualquer
+# Testa o configs/fbcon.sh num sysfs falso: solta o vtconsole do fbcon (qualquer
 # numero), nao mexe no dummy, e sem fbcon falha sem escrever nada.
-# uso: tools/test-kernel66-fbcon.sh
+# uso: tools/test-fbcon.sh
 DEV=$(cd "$(dirname "$0")/.." && pwd)
-S=$DEV/configs/kernel66/kernel66-fbcon.sh
+S=$DEV/configs/fbcon.sh
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 falhas=0
 ok()    { echo "ok    $1"; }

@@ -1,21 +1,17 @@
-# fstab do SM-T210 (lt02wifi). Partições pelo /dev/block/platform/sdhci-pxav3.2/by-name do stock.
-# No 10 o init da ramdisk (primeiro estagio) monta o /system pela entrada com first_stage_mount e faz
-# pivot pra ele (o system.img traz a raiz); por isso este arquivo vai tambem na ramdisk. O mount_all
-# do segundo estagio pula essa entrada.
+# fstab do SM-T210 (lt02wifi): o kernel 6.6 monta o SYSTEM como raiz (lt02/tools/pack-u1.sh), o
+# primeiro estagio do init le este arquivo da raiz e o mount_all do segundo (init.pxa988.rc) monta o resto.
+# Particoes pelo numero (o host do eMMC no 6.6 e o no soc/d4200000.axi/d4281000.mmc do DT). O /system sem
+# first_stage_mount: ele ja e a raiz, e com a flag o primeiro estagio esperaria uma particao com o PARTNAME
+# "mmcblk0p14", que nao existe, e pararia o boot. test-tree.sh 6ag.
 # Sem journal_async_commit no /cache e no /efs: o ext4 do 6.6 recusa a opcao com data=ordered ("can't
-# mount with journal_async_commit in data=ordered mode", U1 de 21/10) e no 3.4 ela so adiantava o commit.
+# mount with journal_async_commit in data=ordered mode", U1 de 21/10).
 # <src>                                              <mnt_point>  <type>  <mnt_flags and options>                                          <fs_mgr_flags>
-/dev/block/platform/sdhci-pxav3.2/by-name/SYSTEM     /system      ext4    ro,noatime                                                       wait,first_stage_mount
-/dev/block/platform/sdhci-pxav3.2/by-name/CACHE      /cache       ext4    noatime,nosuid,nodev,errors=panic                               wait,check
-/dev/block/platform/sdhci-pxav3.2/by-name/USER       /data        ext4    noatime,nosuid,nodev,discard,noauto_da_alloc,errors=panic       wait,check,encryptable=footer,length=-16384
-/dev/block/platform/sdhci-pxav3.2/by-name/EFS        /efs         ext4    noatime,nosuid,nodev,errors=panic                               wait,check
-/dev/block/platform/sdhci-pxav3.2/by-name/KERNEL     /boot        emmc    defaults                                                         defaults
-/dev/block/platform/sdhci-pxav3.2/by-name/RECOVERY   /recovery    emmc    defaults                                                         defaults
+/dev/block/mmcblk0p14                                /system      ext4    ro,noatime                                                       wait
+/dev/block/mmcblk0p15                                /cache       ext4    noatime,nosuid,nodev,errors=panic                               wait,check
+/dev/block/mmcblk0p17                                /data        ext4    noatime,nosuid,nodev,discard,noauto_da_alloc,errors=panic       wait,check,encryptable=footer,length=-16384
+/dev/block/mmcblk0p6                                 /efs         ext4    noatime,nosuid,nodev,errors=panic                               wait,check
+/dev/block/mmcblk0p9                                 /boot        emmc    defaults                                                         defaults
+/dev/block/mmcblk0p10                                /recovery    emmc    defaults                                                         defaults
 
-# microSD
-/devices/platform/sdhci-pxav3.0/mmc_host*            auto         auto    defaults                                                         voldmanaged=sdcard1:auto,encryptable=userdata
-
-# zram (o stock usa 350 MB). max_comp_streams=-1: o fs_mgr do 10 escreve max_comp_streams quando o
-# valor e >= 0 (padrao 0) e o zram do 3.4 nao tem o arquivo; sem isto ele pula o swap inteiro (17.1 #12,
-# /proc/swaps vazio). test-tree.sh 6ae.
-/dev/block/zram0                                     none         swap    defaults                                                         zramsize=367001600,max_comp_streams=-1
+# zram (o stock usa 350 MB)
+/dev/block/zram0                                     none         swap    defaults                                                         zramsize=367001600

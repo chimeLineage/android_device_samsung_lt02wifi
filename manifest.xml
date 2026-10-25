@@ -1,5 +1,5 @@
-<!-- HALs do lt02wifi no 10 (sem Treble). Os HALs legados do KitKat entram por passthrough;
-     o hwcomposer HWC1 entra pelo composer@2.1 com o HWC2On1Adapter. -->
+<!-- HALs do lt02wifi no 10 (sem Treble): passthrough dentro de quem usa, ou processo proprio
+     (hwbinder). Todos de codigo aberto (Mesa, minigbm, drm_hwcomposer, lights/, power/). -->
 <manifest version="1.0" type="device">
     <hal format="hidl">
         <name>android.hardware.audio</name>
@@ -50,8 +50,7 @@
             <instance>default</instance>
         </interface>
     </hal>
-    <!-- No processo do SurfaceFlinger: o handle de framebuffer do gralloc.mrvl tem fd -1 no
-         data[0] e nao atravessa binder (tools/test-tree.sh 6j) -->
+    <!-- O drm_hwcomposer dentro do SurfaceFlinger, sem um salto de binder por quadro -->
     <hal format="hidl">
         <name>android.hardware.graphics.composer</name>
         <transport arch="32">passthrough</transport>
@@ -80,8 +79,8 @@
         </interface>
     </hal>
     <!-- Luz em processo proprio: passthrough, o ILight::getService() de cada setLight do
-         LightsService abria o lights.mrvl de novo (as 8 luzes) e passava de 50 ms
-         ("Excessive delay setting light"; test-tree 6ai) -->
+         LightsService abria o modulo de novo e passava de 50 ms ("Excessive delay setting light";
+         test-tree 6ai) -->
     <hal format="hidl">
         <name>android.hardware.light</name>
         <transport>hwbinder</transport>
@@ -92,7 +91,7 @@
         </interface>
     </hal>
     <!-- HAL de energia do device (power/): empurrao no toque e na abertura de app, como o
-         powerpolicy do stock. Processo proprio (hwbinder), sem o power.mrvl (test-tree 6v, 6ah) -->
+         powerpolicy do stock. Processo proprio (hwbinder) (test-tree 6v, 6ah) -->
     <hal format="hidl">
         <name>android.hardware.power</name>
         <transport>hwbinder</transport>
@@ -108,15 +107,6 @@
         <version>1.0</version>
         <interface>
             <name>IDevice</name>
-            <instance>default</instance>
-        </interface>
-    </hal>
-    <hal format="hidl">
-        <name>android.hardware.sensors</name>
-        <transport arch="32">passthrough</transport>
-        <version>1.0</version>
-        <interface>
-            <name>ISensors</name>
             <instance>default</instance>
         </interface>
     </hal>

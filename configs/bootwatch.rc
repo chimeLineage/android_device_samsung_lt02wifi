@@ -1,12 +1,4 @@
-# Bring-up do 15.1: logcat em /cache, que o TWRP le quando o adb do sistema nao sobe.
-# late_start garante o logd no ar; sem seek-head o -f abre o arquivo e segue.
-service bootlog /system/bin/logcat -b all -v threadtime -f /cache/bootlog.txt -r 4096 -n 3
-    class late_start
-    user root
-    group root log system readproc
-    seclabel u:r:shell:s0
-
-# Boot que nao fecha volta sozinho pro TWRP (configs/debug/bootwatch.sh). Sobe no on post-fs,
+# Boot que nao fecha volta sozinho pro TWRP (configs/bootwatch.sh). Sobe no on post-fs,
 # logo depois do mount_all do /system e do /cache: antes do on boot e de qualquer exec que
 # possa segurar o init (o #8 parou num exec do post-fs), e sem depender do /data.
 service bootwatch /system/bin/sh /system/etc/bootwatch.sh

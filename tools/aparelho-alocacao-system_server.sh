@@ -1,7 +1,7 @@
 #!/bin/bash
 # Prova no tablet que o system_server aloca buffer de grafico sem cair (patch 0002 do minigbm, 23/10).
 # O defeito so aparece quando o processo importa um buffer (o lado do mapper inicia o modulo sem o alloc
-# device) antes da primeira alocacao: a alocacao caia num SIGSEGV em 0x40 no Gralloc0Keeper::alloc e o
+# device) antes da primeira alocacao: a alocacao caia num SIGSEGV em 0x40 no alloc do gralloc0 e o
 # Android reiniciava. Receita: abre a Calculadora e volta pra tela inicial (o snapshot dela vai pro
 # disco) e reinicia; no boot novo abre o Settings e volta (o snapshot real dele vem do SurfaceFlinger e
 # o system_server importa o buffer) e abre os recentes: a miniatura da Calculadora sai do disco virando

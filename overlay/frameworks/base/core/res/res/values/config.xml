@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Overlay do framework para o SM-T210. Só recursos que existem no frameworks/base do 15.1. -->
+<!-- Overlay do framework para o SM-T210 (Lineage 17.1 no kernel 6.6). -->
 <resources>
-    <bool name="config_supportAutoRotation">true</bool>
+    <!-- Sem acelerometro: o kernel 6.6 nao tem driver pro BMC150, e a rotacao automatica nao faria nada -->
+    <bool name="config_supportAutoRotation">false</bool>
     <bool name="config_unplugTurnsOnScreen">true</bool>
     <bool name="config_wifi_dual_band_support">false</bool>
     <!-- PNO pelo wificond com a tela apagada: o mwifiex do kernel 6.6 tem a varredura agendada do nl80211
@@ -9,11 +10,9 @@
          tablet desconectado com a tela apagada so reconectava quando alguem acendia a tela (24/10).
          test-tree.sh 6as -->
     <bool name="config_wifi_background_scan_support">true</bool>
-    <bool name="config_bluetooth_le_peripheral_mode_supported">false</bool>
 
-    <!-- Menu e voltar sem luz controlavel: nem o kernel do vendor tem o brightness do sec_touchkey que o
-         lights.mrvl procura, e com 255 o PowerManagerService pedia a luz a cada tela acesa ("write_int failed
-         to open -1"). Com 0 so a primeira chamada falha. -->
+    <!-- Menu e voltar sem luz: o painel de toque nao tem LED controlavel, e o HAL de luzes (lights/) so
+         tem o backlight -->
     <integer name="config_buttonBrightnessSettingDefault">0</integer>
 
     <string-array translatable="false" name="config_tether_usb_regexs">
@@ -22,8 +21,5 @@
     <string-array translatable="false" name="config_tether_wifi_regexs">
         <item>"wlan\\d"</item>
         <item>"uap\\d"</item>
-    </string-array>
-    <string-array translatable="false" name="config_tether_bluetooth_regexs">
-        <item>"bt-pan"</item>
     </string-array>
 </resources>

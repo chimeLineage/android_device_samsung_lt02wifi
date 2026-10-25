@@ -4,7 +4,7 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/full_base.mk)
 $(call inherit-product, device/samsung/lt02wifi/device.mk)
 $(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
 
-# Tela 600x1024 (ro.sf.hwrotation=270 deixa em paisagem)
+# Tela 600x1024 (o system.prop gira o painel pelo ro.surface_flinger.primary_display_orientation)
 TARGET_SCREEN_HEIGHT := 1024
 TARGET_SCREEN_WIDTH := 600
 

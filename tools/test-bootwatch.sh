@@ -1,12 +1,12 @@
 #!/bin/bash
-# Gate test do configs/debug/bootwatch.sh com getprop, pidof, setprop, log, sleep, logcat,
-# dmesg e ps falsos; do bootlog.rc que o liga (on post-fs, desarme do bootguard do kernel); e do
+# Gate test do configs/bootwatch.sh com getprop, pidof, setprop, log, sleep, logcat,
+# dmesg e ps falsos; do bootwatch.rc que o liga (on post-fs, desarme do bootguard do kernel); e do
 # init.pxa988.rc (nenhum exec do clear_recovery_mode segurando o init, o servico no lugar).
 # uso: tools/test-bootwatch.sh [script] [rc] [init-rc]   (padrao: os do device)
 set -u
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
-SCRIPT=${1:-$AQUI/configs/debug/bootwatch.sh}
-RC=${2:-$AQUI/configs/debug/bootlog.rc}
+SCRIPT=${1:-$AQUI/configs/bootwatch.sh}
+RC=${2:-$AQUI/configs/bootwatch.rc}
 INITRC=${3:-$AQUI/rootdir/init.pxa988.rc}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir "$T/bin"

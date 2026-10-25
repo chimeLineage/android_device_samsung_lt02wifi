@@ -1,10 +1,10 @@
 #!/bin/bash
-# Testa o configs/kernel66/kernel66-hwc-card.sh num sysfs falso: escolhe o card do simple-framebuffer
+# Testa o configs/hwc-card.sh num sysfs falso: escolhe o card do simple-framebuffer
 # com o etnaviv antes ou depois dele, ignora os conectores (card1-Unknown-1), prefere o pxa988-lcd
 # ao simpledrm em qualquer ordem, e sem nenhum dos dois falha sem setar nada.
-# uso: tools/test-kernel66-hwc-card.sh
+# uso: tools/test-hwc-card.sh
 DEV=$(cd "$(dirname "$0")/.." && pwd)
-S=$DEV/configs/kernel66/kernel66-hwc-card.sh
+S=$DEV/configs/hwc-card.sh
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 falhas=0
 ok()    { echo "ok    $1"; }

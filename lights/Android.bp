@@ -1,0 +1,11 @@
+// Backlight do painel pelo sysfs (lights_pxa988.c), no lugar do lights.mrvl do stock. O hw_get_module do
+// android.hardware.light@2.0-impl acha pelo ro.hardware (pxa988).
+cc_library_shared {
+    name: "lights.pxa988",
+    vendor: true,
+    relative_install_path: "hw",
+    srcs: ["lights_pxa988.c"],
+    cflags: ["-Wall", "-Wextra", "-Werror"],
+    shared_libs: ["liblog"],
+    header_libs: ["libhardware_headers"],
+}
